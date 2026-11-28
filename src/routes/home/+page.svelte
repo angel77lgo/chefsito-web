@@ -31,12 +31,7 @@
 		<div class="actions-grid" role="group" aria-label="Acciones principales">
 			<button type="button" class="md-card action-btn action-primary">
 				<span class="action-icon" aria-hidden="true">
-					<svg viewBox="0 0 24 24" width="28" height="28">
-						<path
-							fill="currentColor"
-							d="M19 3H5a2 2 0 0 0-2 2v14l3-2 3 2 3-2 3 2 3-2 3 2V5a2 2 0 0 0-2-2Zm-2 10H7v-2h10Zm0-4H7V7h10Z"
-						/>
-					</svg>
+					<span class="material-symbols-outlined">receipt_long</span>
 				</span>
 				<span class="action-title">Cargar Ticket</span>
 				<span class="action-desc">Escanea o sube tu ticket de compra</span>
@@ -44,12 +39,7 @@
 
 			<button type="button" class="md-card action-btn action-secondary">
 				<span class="action-icon" aria-hidden="true">
-					<svg viewBox="0 0 24 24" width="28" height="28">
-						<path
-							fill="currentColor"
-							d="M4 3h16a1 1 0 0 1 1 1v4H3V4a1 1 0 0 1 1-1Zm-1 7h18v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10Zm5 3v2h8v-2H8Z"
-						/>
-					</svg>
+					<span class="material-symbols-outlined">kitchen</span>
 				</span>
 				<span class="action-title">Introducir despensa</span>
 				<span class="action-desc">Registra tus ingredientes disponibles</span>
@@ -57,15 +47,18 @@
 
 			<button type="button" class="md-card action-btn action-dark">
 				<span class="action-icon" aria-hidden="true">
-					<svg viewBox="0 0 24 24" width="28" height="28">
-						<path
-							fill="currentColor"
-							d="M12 3a7 7 0 0 0-7 7c0 2.6 1.4 4.8 3.5 6v2a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-2c2.1-1.2 3.5-3.4 3.5-6a7 7 0 0 0-7-7Zm-2 18h4v1a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1Z"
-						/>
-					</svg>
+					<span class="material-symbols-outlined">restaurant_menu</span>
 				</span>
 				<span class="action-title">Generar platillos</span>
 				<span class="action-desc">Obtén ideas con lo que tienes en casa</span>
+			</button>
+
+			<button type="button" class="md-card action-btn action-slate">
+				<span class="action-icon" aria-hidden="true">
+					<span class="material-symbols-outlined">inventory_2</span>
+				</span>
+				<span class="action-title">Mi despensa</span>
+				<span class="action-desc">Consulta y organiza tus ingredientes</span>
 			</button>
 		</div>
 	</main>
@@ -142,9 +135,9 @@
 
 	.actions-grid {
 		width: 100%;
-		max-width: 980px;
+		max-width: 780px;
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 1.5rem;
 	}
 
@@ -184,6 +177,10 @@
 		color: var(--palette-cream);
 	}
 
+	.action-icon .material-symbols-outlined {
+		font-size: 28px;
+	}
+
 	.action-primary .action-icon {
 		background-color: var(--color-primary);
 	}
@@ -206,6 +203,14 @@
 
 	.action-dark:hover {
 		border-color: var(--palette-navy);
+	}
+
+	.action-slate .action-icon {
+		background-color: var(--palette-slate);
+	}
+
+	.action-slate:hover {
+		border-color: var(--palette-slate);
 	}
 
 	.action-title {

@@ -181,14 +181,9 @@
 
 		{#if statusMessage}
 			<div class="snackbar" class:is-error={statusIsError} role="status" aria-live="polite">
-				<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-					<path
-						fill="currentColor"
-						d={statusIsError
-							? 'M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 15h-2v-2h2Zm0-4h-2V7h2Z'
-							: 'M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4Z'}
-					/>
-				</svg>
+				<span class="material-symbols-outlined" aria-hidden="true">
+					{statusIsError ? 'error' : 'check_circle'}
+				</span>
 				<span>{statusMessage}</span>
 			</div>
 		{/if}
@@ -199,12 +194,7 @@
 					<label class="md-field" class:has-error={Boolean(errors.name)}>
 						<span class="md-label">Nombre completo</span>
 						<span class="md-input-wrap">
-							<svg class="leading-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-								<path
-									fill="currentColor"
-									d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12Zm0 2c-4.1 0-7.5 2.1-7.5 4.8V20h15v-1.2c0-2.7-3.4-4.8-7.5-4.8Z"
-								/>
-							</svg>
+							<span class="material-symbols-outlined leading-icon" aria-hidden="true">person</span>
 							<input
 								type="text"
 								name="name"
@@ -225,12 +215,7 @@
 				<label class="md-field" class:has-error={Boolean(errors.email)}>
 					<span class="md-label">Correo electrónico</span>
 					<span class="md-input-wrap">
-						<svg class="leading-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-							<path
-								fill="currentColor"
-								d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm0 2v.4l8 5 8-5V7Zm16 10V9.7l-7.5 4.7a1 1 0 0 1-1 0L4 9.7V17Z"
-							/>
-						</svg>
+						<span class="material-symbols-outlined leading-icon" aria-hidden="true">mail</span>
 						<input
 							type="email"
 							name="email"
@@ -250,12 +235,7 @@
 				<label class="md-field" class:has-error={Boolean(errors.password)}>
 					<span class="md-label">Contraseña</span>
 					<span class="md-input-wrap">
-						<svg class="leading-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-							<path
-								fill="currentColor"
-								d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4Zm2 9a1.8 1.8 0 1 1 1.8-1.8A1.8 1.8 0 0 1 12 16Z"
-							/>
-						</svg>
+						<span class="material-symbols-outlined leading-icon" aria-hidden="true">lock</span>
 						<input
 							type={showPassword ? 'text' : 'password'}
 							name="password"
@@ -270,21 +250,9 @@
 							onclick={() => (showPassword = !showPassword)}
 							aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
 						>
-							{#if showPassword}
-								<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-									<path
-										fill="currentColor"
-										d="m3.3 2 18.7 18.7-1.4 1.4-2.7-2.7A10.7 10.7 0 0 1 12 21C6.5 21 2 16.5 1 12a12 12 0 0 1 4.2-6.1L1.9 3.4Zm8.7 6a4 4 0 0 1 4 4c0 .6-.1 1.1-.3 1.6l-5.3-5.3c.5-.2 1-.3 1.6-.3Zm0-5c5.5 0 10 4.5 11 9a11.7 11.7 0 0 1-3 5.2l-1.5-1.5A9.5 9.5 0 0 0 20.9 12C19.8 8.4 16.2 5 12 5a8.6 8.6 0 0 0-3.2.6L7.2 4A10.5 10.5 0 0 1 12 3Z"
-									/>
-								</svg>
-							{:else}
-								<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-									<path
-										fill="currentColor"
-										d="M12 4.5C6.5 4.5 2 9 1 12c1 3 5.5 7.5 11 7.5s10-4.5 11-7.5c-1-3-5.5-7.5-11-7.5Zm0 12a4.5 4.5 0 1 1 4.5-4.5A4.5 4.5 0 0 1 12 16.5Zm0-7a2.5 2.5 0 1 0 2.5 2.5A2.5 2.5 0 0 0 12 9.5Z"
-									/>
-								</svg>
-							{/if}
+							<span class="material-symbols-outlined" aria-hidden="true">
+								{showPassword ? 'visibility_off' : 'visibility'}
+							</span>
 						</button>
 					</span>
 				</label>
@@ -298,12 +266,9 @@
 					<label class="md-field" class:has-error={Boolean(errors.confirmPassword)}>
 						<span class="md-label">Confirmar contraseña</span>
 						<span class="md-input-wrap">
-							<svg class="leading-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-								<path
-									fill="currentColor"
-									d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2Zm-7-2a2 2 0 1 1 4 0v2h-4Zm1.2 9.2-2.7-2.7 1.2-1.2 1.5 1.5 3.3-3.3 1.2 1.2Z"
-								/>
-							</svg>
+							<span class="material-symbols-outlined leading-icon" aria-hidden="true">
+								enhanced_encryption
+							</span>
 							<input
 								type={showConfirmPassword ? 'text' : 'password'}
 								name="confirmPassword"
@@ -318,21 +283,9 @@
 								onclick={() => (showConfirmPassword = !showConfirmPassword)}
 								aria-label={showConfirmPassword ? 'Ocultar confirmación' : 'Mostrar confirmación'}
 							>
-								{#if showConfirmPassword}
-									<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-										<path
-											fill="currentColor"
-											d="m3.3 2 18.7 18.7-1.4 1.4-2.7-2.7A10.7 10.7 0 0 1 12 21C6.5 21 2 16.5 1 12a12 12 0 0 1 4.2-6.1L1.9 3.4Zm8.7 6a4 4 0 0 1 4 4c0 .6-.1 1.1-.3 1.6l-5.3-5.3c.5-.2 1-.3 1.6-.3Z"
-										/>
-									</svg>
-								{:else}
-									<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-										<path
-											fill="currentColor"
-											d="M12 4.5C6.5 4.5 2 9 1 12c1 3 5.5 7.5 11 7.5s10-4.5 11-7.5c-1-3-5.5-7.5-11-7.5Zm0 12a4.5 4.5 0 1 1 4.5-4.5A4.5 4.5 0 0 1 12 16.5Zm0-7a2.5 2.5 0 1 0 2.5 2.5A2.5 2.5 0 0 0 12 9.5Z"
-										/>
-									</svg>
-								{/if}
+								<span class="material-symbols-outlined" aria-hidden="true">
+									{showConfirmPassword ? 'visibility_off' : 'visibility'}
+								</span>
 							</button>
 						</span>
 					</label>
