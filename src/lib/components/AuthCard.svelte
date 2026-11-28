@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { ApiRequestError, authStore, loginUser, registerUser } from '#lib';
+
 	type AuthMode = 'login' | 'register';
 
 	interface Props {
@@ -19,6 +22,7 @@
 	let showConfirmPassword = $state(false);
 	let isSubmitting = $state(false);
 	let statusMessage = $state('');
+	let statusIsError = $state(false);
 
 	let errors = $state<{
 		name?: string;
@@ -33,22 +37,28 @@
 		modeOverride = nextMode;
 		errors = {};
 		statusMessage = '';
+		statusIsError = false;
 	}
 
 	function validate(): boolean {
 		const nextErrors: typeof errors = {};
 		const trimmedEmail = email.trim();
 
-		if (mode === 'register' && name.trim().length < 2) {
-			nextErrors.name = 'Ingresa tu nombre completo (mínimo 2 caracteres).';
+		if (mode === 'register') {
+			const trimmedName = name.trim();
+			if (trimmedName.length < 1 || trimmedName.length > 120) {
+				nextErrors.name = 'Ingresa tu nombre completo (1 a 120 caracteres).';
+			}
 		}
 
-		if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+		if (!trimmedEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmedEmail)) {
 			nextErrors.email = 'Ingresa un correo electrónico válido.';
 		}
 
-		if (password.length < 8) {
-			nextErrors.password = 'La contraseña debe tener al menos 8 caracteres.';
+		if (mode === 'login' && password.length < 1) {
+			nextErrors.password = 'Ingresa tu contraseña.';
+		} else if (mode === 'register' && (password.length < 8 || password.length > 128)) {
+			nextErrors.password = 'La contraseña debe tener entre 8 y 128 caracteres.';
 		}
 
 		if (mode === 'register') {
@@ -67,17 +77,43 @@
 	async function handleSubmit(event: SubmitEvent) {
 		event.preventDefault();
 		statusMessage = '';
+		statusIsError = false;
 
 		if (!validate()) return;
 
 		isSubmitting = true;
-		await new Promise((resolve) => setTimeout(resolve, 450));
-		isSubmitting = false;
+		const trimmedEmail = email.trim();
 
-		if (mode === 'login') {
-			statusMessage = `Sesión iniciada correctamente como ${email.trim()}.`;
-		} else {
-			statusMessage = `Cuenta creada para ${name.trim()} (${email.trim()}).`;
+		try {
+			if (mode === 'register') {
+				await registerUser({
+					email: trimmedEmail,
+					name: name.trim(),
+					password
+				});
+			}
+
+			const tokenOut = await loginUser({
+				email: trimmedEmail,
+				password
+			});
+
+			authStore.setFromToken(tokenOut, mode === 'login' ? rememberMe : true);
+			statusMessage =
+				mode === 'login'
+					? `Sesión iniciada correctamente como ${tokenOut.user.name}.`
+					: `Cuenta creada e iniciada correctamente para ${tokenOut.user.name}.`;
+
+			await goto('/home');
+		} catch (error) {
+			statusIsError = true;
+			if (error instanceof ApiRequestError) {
+				statusMessage = error.message;
+			} else {
+				statusMessage = 'No se pudo conectar con el servidor de Chefsito (http://127.0.0.1:8000).';
+			}
+		} finally {
+			isSubmitting = false;
 		}
 	}
 </script>
@@ -144,11 +180,13 @@
 		</div>
 
 		{#if statusMessage}
-			<div class="snackbar" role="status" aria-live="polite">
+			<div class="snackbar" class:is-error={statusIsError} role="status" aria-live="polite">
 				<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
 					<path
 						fill="currentColor"
-						d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4Z"
+						d={statusIsError
+							? 'M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 15h-2v-2h2Zm0-4h-2V7h2Z'
+							: 'M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4Z'}
 					/>
 				</svg>
 				<span>{statusMessage}</span>

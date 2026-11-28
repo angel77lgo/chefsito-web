@@ -65,6 +65,12 @@
 	border-left: 4px solid var(--palette-orange);
 }
 
+.snackbar.is-error {
+	background-color: var(--palette-coral);
+	color: var(--palette-cream);
+	border-left-color: var(--palette-navy);
+}
+
 /* Material Outlined Text Field */
 .md-field {
 	display: flex;

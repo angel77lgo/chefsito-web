@@ -1,5 +1,13 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { authStore } from '#lib';
 	import AuthCard from '#lib/components/AuthCard.svelte';
+
+	$effect(() => {
+		if (authStore.isAuthenticated) {
+			goto('/home');
+		}
+	});
 </script>
 
 <svelte:head>

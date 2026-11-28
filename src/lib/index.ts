@@ -6,3 +6,7 @@ export {
 	type PaletteHex,
 	type PaletteKey
 } from './theme/palette';
+export { ApiRequestError } from './api/client';
+export { loginUser, registerUser } from './api/services';
+export type { TokenOut, UserLoginIn, UserOut, UserRegisterIn } from './api/types';
+export { authStore, type AuthSession } from './stores/auth.svelte';
