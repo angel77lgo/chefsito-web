@@ -1,2 +1,19 @@
-<h1>Welcome to SvelteKit</h1>
-<p>Visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to read the documentation</p>
+<script lang="ts">
+	import AuthCard from '#lib/components/AuthCard.svelte';
+</script>
+
+<svelte:head>
+	<title>Chefsito | Iniciar sesión o registrarse</title>
+</svelte:head>
+
+<main class="home-auth">
+	<AuthCard initialMode="login" />
+</main>
+
+<style>
+	.home-auth {
+		min-height: 100dvh;
+		width: 100%;
+		background-color: var(--color-bg);
+	}
+</style>

@@ -1,0 +1,234 @@
+/*
+ * Chefsito Web - Reusable Material Design UI Primitives
+ * Uses standardized theme tokens from `src/app.css`.
+ */
+
+/* Surface Card */
+.md-card {
+	background-color: var(--color-surface);
+	border: 1px solid var(--color-border);
+	border-radius: 24px;
+	box-shadow:
+		0 8px 24px color-mix(in srgb, var(--palette-navy) 10%, transparent),
+		0 2px 6px color-mix(in srgb, var(--palette-navy) 6%, transparent);
+}
+
+/* Material 3 Segmented Button / Tabs */
+.segmented-tabs {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	padding: 4px;
+	background-color: var(--color-surface-subtle);
+	border: 1px solid var(--color-border);
+	border-radius: 9999px;
+	gap: 4px;
+}
+
+.tab-btn {
+	border: none;
+	background-color: transparent;
+	color: var(--color-text-secondary);
+	font-family: inherit;
+	font-size: 0.9rem;
+	font-weight: 600;
+	padding: 0.6rem 1rem;
+	border-radius: 9999px;
+	cursor: pointer;
+	transition:
+		background-color 0.18s ease,
+		color 0.18s ease,
+		box-shadow 0.18s ease;
+}
+
+.tab-btn:hover:not(.active) {
+	background-color: color-mix(in srgb, var(--palette-slate) 8%, transparent);
+	color: var(--color-text-primary);
+}
+
+.tab-btn.active {
+	background-color: var(--color-primary);
+	color: var(--color-text-on-accent);
+	box-shadow: 0 2px 6px color-mix(in srgb, var(--palette-coral) 28%, transparent);
+}
+
+/* Material Snackbar */
+.snackbar {
+	display: flex;
+	align-items: center;
+	gap: 0.65rem;
+	padding: 0.8rem 1rem;
+	border-radius: 12px;
+	background-color: var(--palette-slate);
+	color: var(--palette-cream);
+	font-size: 0.88rem;
+	font-weight: 500;
+	border-left: 4px solid var(--palette-orange);
+}
+
+/* Material Outlined Text Field */
+.md-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+}
+
+.md-label {
+	font-size: 0.82rem;
+	font-weight: 600;
+	color: var(--color-text-secondary);
+	letter-spacing: 0.01em;
+}
+
+.md-input-wrap {
+	display: flex;
+	align-items: center;
+	gap: 0.65rem;
+	padding: 0.15rem 0.75rem;
+	background-color: var(--palette-cream);
+	border: 1.5px solid var(--color-border-strong);
+	border-radius: 12px;
+	transition:
+		border-color 0.15s ease,
+		box-shadow 0.15s ease,
+		background-color 0.15s ease;
+}
+
+.md-input-wrap:focus-within {
+	border-color: var(--color-primary);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--palette-coral) 22%, transparent);
+	background-color: var(--color-surface);
+}
+
+.md-field.has-error .md-label {
+	color: var(--palette-coral);
+}
+
+.md-field.has-error .md-input-wrap {
+	border-color: var(--palette-coral);
+}
+
+.md-input-wrap .leading-icon {
+	color: var(--color-text-secondary);
+	flex-shrink: 0;
+}
+
+.md-input-wrap:focus-within .leading-icon {
+	color: var(--color-primary);
+}
+
+.md-input-wrap input {
+	width: 100%;
+	border: none;
+	background: transparent;
+	padding: 0.72rem 0;
+	font-family: inherit;
+	font-size: 0.95rem;
+	color: var(--color-text-primary);
+	outline: none;
+}
+
+.md-input-wrap input::placeholder {
+	color: var(--color-text-muted);
+}
+
+.icon-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: none;
+	background: transparent;
+	color: var(--color-text-secondary);
+	padding: 0.35rem;
+	border-radius: 9999px;
+	cursor: pointer;
+}
+
+.icon-btn:hover {
+	background-color: color-mix(in srgb, var(--palette-slate) 10%, transparent);
+	color: var(--color-text-primary);
+}
+
+.error-text {
+	margin: 0;
+	font-size: 0.8rem;
+	font-weight: 500;
+	color: var(--palette-coral);
+}
+
+/* Material Checkbox */
+.md-checkbox {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.55rem;
+	font-size: 0.86rem;
+	color: var(--color-text-secondary);
+	cursor: pointer;
+}
+
+.md-checkbox input[type='checkbox'] {
+	width: 18px;
+	height: 18px;
+	accent-color: var(--palette-coral);
+	cursor: pointer;
+}
+
+/* Material Filled Button */
+.md-btn-filled {
+	width: 100%;
+	border: none;
+	border-radius: 9999px;
+	padding: 0.88rem 1.5rem;
+	background-color: var(--color-primary);
+	color: var(--color-text-on-accent);
+	font-family: inherit;
+	font-size: 0.96rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	cursor: pointer;
+	box-shadow: 0 3px 10px color-mix(in srgb, var(--palette-coral) 32%, transparent);
+	transition:
+		background-color 0.16s ease,
+		box-shadow 0.16s ease,
+		transform 0.1s ease;
+}
+
+.md-btn-filled:hover:not(:disabled) {
+	background-color: var(--color-primary-hover);
+	box-shadow: 0 5px 14px color-mix(in srgb, var(--palette-coral) 38%, transparent);
+}
+
+.md-btn-filled:active:not(:disabled) {
+	transform: translateY(1px);
+}
+
+.md-btn-filled:disabled {
+	opacity: 0.7;
+	cursor: not-allowed;
+}
+
+/* Material Text Button */
+.text-btn {
+	border: none;
+	background: transparent;
+	padding: 0.25rem 0.35rem;
+	font-family: inherit;
+	font-size: 0.86rem;
+	font-weight: 600;
+	color: var(--color-text-secondary);
+	border-radius: 8px;
+	cursor: pointer;
+}
+
+.text-btn:hover {
+	background-color: color-mix(in srgb, var(--palette-slate) 8%, transparent);
+	color: var(--color-text-primary);
+}
+
+.text-btn.accent {
+	color: var(--palette-coral);
+}
+
+.text-btn.accent:hover {
+	background-color: color-mix(in srgb, var(--palette-coral) 10%, transparent);
+	color: var(--color-primary-hover);
+}

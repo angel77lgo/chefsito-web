@@ -9,7 +9,7 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<meta name="theme-color" content={PALETTE.navy} />
+	<meta name="theme-color" content={PALETTE.coral} />
 </svelte:head>
 
 {@render children()}
