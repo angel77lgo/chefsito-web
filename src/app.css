@@ -1,0 +1,80 @@
+/*
+ * Chefsito Web - Standardized Color Palette & Theme Tokens
+ *
+ * Base Palette:
+ * - Cream:  #F9F5EB (Main background & light surfaces)
+ * - Coral:  #EA5455 (Primary brand accent & call-to-action)
+ * - Orange: #F07B3F (Secondary warm accent & highlights)
+ * - Slate:  #2D4059 (Secondary dark, body copy & subtle borders)
+ * - Navy:   #002B5B (Primary dark, headings & deep surfaces)
+ */
+
+:root {
+	/* Raw palette tokens */
+	--palette-cream: #F9F5EB;
+	--palette-coral: #EA5455;
+	--palette-orange: #F07B3F;
+	--palette-slate: #2D4059;
+	--palette-navy: #002B5B;
+
+	/* Semantic surface & background tokens */
+	--color-bg: var(--palette-cream);
+	--color-surface: color-mix(in srgb, var(--palette-cream) 55%, #ffffff);
+	--color-surface-subtle: color-mix(in srgb, var(--palette-cream) 88%, var(--palette-navy));
+	--color-surface-dark: var(--palette-navy);
+	--color-surface-dark-soft: var(--palette-slate);
+
+	/* Semantic text tokens */
+	--color-text-primary: var(--palette-navy);
+	--color-text-secondary: var(--palette-slate);
+	--color-text-muted: color-mix(in srgb, var(--palette-slate) 72%, var(--palette-cream));
+	--color-text-on-accent: var(--palette-cream);
+	--color-text-on-dark: var(--palette-cream);
+
+	/* Semantic brand & interactive tokens */
+	--color-primary: var(--palette-coral);
+	--color-primary-hover: color-mix(in srgb, var(--palette-coral) 86%, var(--palette-navy));
+	--color-secondary: var(--palette-orange);
+	--color-secondary-hover: color-mix(in srgb, var(--palette-orange) 86%, var(--palette-navy));
+
+	/* Borders & focus */
+	--color-border: color-mix(in srgb, var(--palette-slate) 18%, transparent);
+	--color-border-strong: color-mix(in srgb, var(--palette-slate) 36%, transparent);
+	--color-focus-ring: var(--palette-orange);
+
+	color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+	background-color: var(--color-bg);
+	color: var(--color-text-primary);
+}
+
+a {
+	color: var(--color-primary);
+	text-decoration-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
+}
+
+a:hover {
+	color: var(--color-secondary);
+	text-decoration-color: var(--color-secondary);
+}
+
+::selection {
+	background-color: var(--palette-orange);
+	color: var(--palette-cream);
+}
+
+:focus-visible {
+	outline: 2px solid var(--color-focus-ring);
+	outline-offset: 2px;
+}
