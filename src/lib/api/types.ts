@@ -23,3 +23,16 @@ export interface TokenOut {
 	token_type: string;
 	user: UserOut;
 }
+
+export interface PantryTextIn {
+	text: string;
+}
+
+export interface PantryItemOut {
+	id: string;
+	name: string;
+	category: string;
+	quantity: number;
+	unit: string;
+	expires_at: string;
+}

@@ -146,7 +146,8 @@
 	color: var(--color-primary);
 }
 
-.md-input-wrap input {
+.md-input-wrap input,
+.md-input-wrap textarea {
 	width: 100%;
 	border: none;
 	background: transparent;
@@ -157,7 +158,24 @@
 	outline: none;
 }
 
-.md-input-wrap input::placeholder {
+.md-input-wrap textarea {
+	padding: 0.85rem 0;
+	font-size: 1rem;
+	line-height: 1.5;
+	resize: vertical;
+	min-height: 130px;
+}
+
+.md-input-wrap:has(textarea) {
+	align-items: flex-start;
+}
+
+.md-input-wrap:has(textarea) .leading-icon {
+	margin-top: 0.88rem;
+}
+
+.md-input-wrap input::placeholder,
+.md-input-wrap textarea::placeholder {
 	color: var(--color-text-muted);
 }
 
@@ -261,4 +279,39 @@
 .text-btn.accent:hover {
 	background-color: color-mix(in srgb, var(--palette-coral) 10%, transparent);
 	color: var(--color-primary-hover);
+}
+
+/* Material Dialog / Modal */
+.md-modal-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	background-color: color-mix(in srgb, var(--palette-navy) 52%, transparent);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 1.25rem;
+}
+
+.md-modal {
+	width: 100%;
+	max-width: 560px;
+	padding: 1.75rem;
+	display: flex;
+	flex-direction: column;
+	gap: 1.25rem;
+}
+
+.md-modal-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+}
+
+.md-modal-header h2 {
+	margin: 0;
+	font-size: 1.35rem;
+	font-weight: 700;
+	color: var(--color-text-primary);
 }

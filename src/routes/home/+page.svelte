@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { authStore } from '#lib';
+	import { ApiRequestError, addPantryText, authStore } from '#lib';
+
+	let isPantryModalOpen = $state(false);
+	let pantryInput = $state('');
+	let pantryFeedback = $state('');
+	let pantryModalError = $state('');
+	let isSubmittingPantry = $state(false);
 
 	$effect(() => {
 		if (!authStore.isAuthenticated) {
@@ -8,11 +14,70 @@
 		}
 	});
 
+	function openPantryModal() {
+		pantryModalError = '';
+		isPantryModalOpen = true;
+	}
+
+	function closePantryModal() {
+		if (isSubmittingPantry) return;
+		isPantryModalOpen = false;
+	}
+
+	function handleKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape' && isPantryModalOpen) {
+			closePantryModal();
+		}
+	}
+
+	async function handlePantrySubmit(event: SubmitEvent) {
+		event.preventDefault();
+		pantryModalError = '';
+
+		const value = pantryInput.trim();
+		if (!value) {
+			pantryModalError = 'Escribe al menos un ingrediente.';
+			return;
+		}
+
+		const token = authStore.accessToken;
+		if (!token) {
+			await goto('/');
+			return;
+		}
+
+		isSubmittingPantry = true;
+		try {
+			const created = await addPantryText({ text: value }, token);
+			const items = Array.isArray(created) ? created : [];
+			const names = items.map((item) => item.name).join(', ');
+			pantryFeedback =
+				items.length > 0
+					? `Se registraron ${items.length} ingrediente(s): ${names}.`
+					: 'Despensa actualizada correctamente.';
+			pantryInput = '';
+			isPantryModalOpen = false;
+		} catch (error) {
+			if (error instanceof ApiRequestError && error.status === 401) {
+				pantryModalError = 'Tu sesión expiró. Inicia sesión nuevamente.';
+			} else {
+				pantryModalError =
+					error instanceof ApiRequestError
+						? error.message
+						: 'No se pudo conectar con /api/v1/pantry/text/.';
+			}
+		} finally {
+			isSubmittingPantry = false;
+		}
+	}
+
 	async function handleLogout() {
 		authStore.clear();
 		await goto('/');
 	}
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 <svelte:head>
 	<title>Inicio | Chefsito</title>
@@ -28,22 +93,23 @@
 	</header>
 
 	<main class="home-main">
-		<div class="actions-grid" role="group" aria-label="Acciones principales">
-			<button type="button" class="md-card action-btn action-primary">
-				<span class="action-icon" aria-hidden="true">
-					<span class="material-symbols-outlined">receipt_long</span>
-				</span>
-				<span class="action-title">Cargar Ticket</span>
-				<span class="action-desc">Escanea o sube tu ticket de compra</span>
-			</button>
+		<div class="home-content">
+			<div class="actions-grid" role="group" aria-label="Acciones principales">
+				<button type="button" class="md-card action-btn action-primary">
+					<span class="action-icon" aria-hidden="true">
+						<span class="material-symbols-outlined">receipt_long</span>
+					</span>
+					<span class="action-title">Cargar Ticket</span>
+					<span class="action-desc">Escanea o sube tu ticket de compra</span>
+				</button>
 
-			<button type="button" class="md-card action-btn action-secondary">
-				<span class="action-icon" aria-hidden="true">
-					<span class="material-symbols-outlined">kitchen</span>
-				</span>
-				<span class="action-title">Introducir despensa</span>
-				<span class="action-desc">Registra tus ingredientes disponibles</span>
-			</button>
+				<button type="button" class="md-card action-btn action-secondary" onclick={openPantryModal}>
+					<span class="action-icon" aria-hidden="true">
+						<span class="material-symbols-outlined">kitchen</span>
+					</span>
+					<span class="action-title">Introducir despensa</span>
+					<span class="action-desc">Registra tus ingredientes disponibles</span>
+				</button>
 
 			<button type="button" class="md-card action-btn action-dark">
 				<span class="action-icon" aria-hidden="true">
@@ -53,16 +119,89 @@
 				<span class="action-desc">Obtén ideas con lo que tienes en casa</span>
 			</button>
 
-			<button type="button" class="md-card action-btn action-slate">
-				<span class="action-icon" aria-hidden="true">
-					<span class="material-symbols-outlined">inventory_2</span>
-				</span>
-				<span class="action-title">Mi despensa</span>
-				<span class="action-desc">Consulta y organiza tus ingredientes</span>
-			</button>
+				<button type="button" class="md-card action-btn action-slate">
+					<span class="action-icon" aria-hidden="true">
+						<span class="material-symbols-outlined">inventory_2</span>
+					</span>
+					<span class="action-title">Mi despensa</span>
+					<span class="action-desc">Consulta y organiza tus ingredientes</span>
+				</button>
+			</div>
 		</div>
 	</main>
 </div>
+
+{#if pantryFeedback}
+	<div class="snackbar floating-snackbar" role="status" aria-live="polite">
+		<span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+		<span>{pantryFeedback}</span>
+		<button
+			type="button"
+			class="snackbar-close"
+			onclick={() => (pantryFeedback = '')}
+			aria-label="Cerrar notificación"
+		>
+			<span class="material-symbols-outlined" aria-hidden="true">close</span>
+		</button>
+	</div>
+{/if}
+
+{#if isPantryModalOpen}
+	<div
+		class="md-modal-backdrop"
+		role="presentation"
+		onclick={(event) => {
+			if (event.target === event.currentTarget) closePantryModal();
+		}}
+	>
+		<div
+			class="md-card md-modal"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="pantry-modal-title"
+		>
+			<div class="md-modal-header">
+				<h2 id="pantry-modal-title">Introducir despensa</h2>
+				<button
+					type="button"
+					class="icon-btn"
+					onclick={closePantryModal}
+					aria-label="Cerrar modal"
+				>
+					<span class="material-symbols-outlined" aria-hidden="true">close</span>
+				</button>
+			</div>
+
+			<form class="modal-form" onsubmit={handlePantrySubmit}>
+				{#if pantryModalError}
+					<div class="snackbar is-error" role="alert">
+						<span class="material-symbols-outlined" aria-hidden="true">error</span>
+						<span>{pantryModalError}</span>
+					</div>
+				{/if}
+
+				<label class="md-field">
+					<span class="md-label">Ingredientes</span>
+					<span class="md-input-wrap">
+						<span class="material-symbols-outlined leading-icon" aria-hidden="true">kitchen</span>
+						<textarea
+							name="pantry"
+							rows="4"
+							maxlength="4000"
+							placeholder="Ej. 2 litros de leche, 6 huevos, 500g de harina..."
+							bind:value={pantryInput}
+							required
+						></textarea>
+					</span>
+				</label>
+
+				<button type="submit" class="md-btn-filled" disabled={isSubmittingPantry}>
+					{isSubmittingPantry ? 'Enviando...' : 'Enviar'}
+				</button>
+			</form>
+		</div>
+	</div>
+{/if}
 
 <style>
 	.home-shell {
@@ -133,12 +272,52 @@
 		padding: clamp(1.5rem, 4vw, 3.5rem);
 	}
 
-	.actions-grid {
+	.home-content {
 		width: 100%;
 		max-width: 780px;
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+	}
+
+	.actions-grid {
+		width: 100%;
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 1.5rem;
+	}
+
+	.modal-form {
+		display: flex;
+		flex-direction: column;
+		gap: 1.15rem;
+	}
+
+	.floating-snackbar {
+		position: fixed;
+		bottom: 1.5rem;
+		left: 50%;
+		transform: translateX(-50%);
+		z-index: 60;
+		max-width: min(92vw, 560px);
+		box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-navy) 28%, transparent);
+	}
+
+	.snackbar-close {
+		margin-left: auto;
+		border: none;
+		background: transparent;
+		color: var(--palette-cream);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0.2rem;
+		border-radius: 9999px;
+		cursor: pointer;
+	}
+
+	.snackbar-close:hover {
+		background-color: color-mix(in srgb, var(--palette-cream) 16%, transparent);
 	}
 
 	.action-btn {
