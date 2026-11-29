@@ -99,3 +99,63 @@ export interface GetMealHistoryParams {
 	limit?: number;
 	offset?: number;
 }
+
+export interface WorkflowRunSummary {
+	id: string;
+	run_type: string;
+	current_state: string;
+	status: 'completed' | 'failed' | 'running';
+	meal_title?: string | null;
+	trigger_source?: string | null;
+	created_at: string;
+	updated_at: string;
+	transitions_count: number;
+	total_tokens: number;
+	total_latency_ms: number;
+}
+
+export interface WorkflowNode {
+	id: string;
+	label: string;
+	type: 'trigger' | 'perception' | 'planning' | 'verification' | 'action' | 'error' | string;
+	state: string;
+	status: 'success' | 'failed' | 'in_progress' | 'pending';
+	summary: string;
+	tokens_used: number;
+	latency_ms: number;
+	metadata: Record<string, unknown>;
+	timestamp: string;
+}
+
+export interface WorkflowEdge {
+	source: string;
+	target: string;
+	label?: string | null;
+}
+
+export interface WorkflowTransition {
+	id: number;
+	from_state: string;
+	to_state: string;
+	reasoning_summary: string;
+	metadata: Record<string, unknown>;
+	tokens_used: number;
+	latency_ms: number;
+	created_at: string;
+}
+
+export interface WorkflowRunDetail {
+	id: string;
+	run_type: string;
+	current_state: string;
+	status: 'completed' | 'failed' | 'running';
+	trigger_context: Record<string, unknown>;
+	final_output?: Record<string, unknown> | null;
+	error_reason?: string | null;
+	created_at: string;
+	updated_at: string;
+	nodes: WorkflowNode[];
+	edges: WorkflowEdge[];
+	transitions: WorkflowTransition[];
+}
+

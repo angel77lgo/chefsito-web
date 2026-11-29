@@ -398,6 +398,13 @@
 						</span>
 						<span class="side-title">Conectar Telegram</span>
 					</button>
+
+					<button type="button" class="side-menu-item side-slate tactile-btn" onclick={() => goto('/architecture')} title="Explora el mapa interactivo de arquitectura">
+						<span class="side-icon" aria-hidden="true">
+							<span class="material-symbols-outlined">hub</span>
+						</span>
+						<span class="side-title">Mapa de sistema</span>
+					</button>
 				</nav>
 			</aside>
 

@@ -87,3 +87,18 @@ export function confirmDishCooked(mealId: string, token: string): Promise<unknow
 		token
 	});
 }
+
+export function getWorkflowRuns(token: string, limit = 50, offset = 0): Promise<import('./types').WorkflowRunSummary[]> {
+	return apiRequest<import('./types').WorkflowRunSummary[]>(`/api/v1/workflows/?limit=${limit}&offset=${offset}`, {
+		method: 'GET',
+		token
+	});
+}
+
+export function getWorkflowRunDetail(runId: string, token: string): Promise<import('./types').WorkflowRunDetail> {
+	return apiRequest<import('./types').WorkflowRunDetail>(`/api/v1/workflows/${encodeURIComponent(runId)}/`, {
+		method: 'GET',
+		token
+	});
+}
+

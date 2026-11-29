@@ -10,6 +10,8 @@ export { ApiRequestError } from './api/client';
 export {
 	addPantryText,
 	confirmDishCooked,
+	getWorkflowRuns,
+	getWorkflowRunDetail,
 	createManualMeal,
 	getMealHistory,
 	getPantry,
