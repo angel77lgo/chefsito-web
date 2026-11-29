@@ -9,6 +9,7 @@ export {
 export { ApiRequestError } from './api/client';
 export {
 	addPantryText,
+	confirmDishCooked,
 	createManualMeal,
 	getMealHistory,
 	getPantry,

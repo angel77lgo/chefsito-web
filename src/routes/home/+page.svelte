@@ -106,8 +106,8 @@
 		event.preventDefault();
 		mealModalError = '';
 
-		if (selectedIngredients.length < 3) {
-			mealModalError = 'Selecciona al menos 3 ingredientes de tu despensa.';
+		if (selectedIngredients.length > 0 && selectedIngredients.length < 3) {
+			mealModalError = 'Selecciona al menos 3 ingredientes o ninguno para usar toda tu despensa.';
 			return;
 		}
 
@@ -122,7 +122,7 @@
 			generatedMeal = await createManualMeal(
 				{
 					meal_type: selectedMealType,
-					ingredient_names: selectedIngredients
+					...(selectedIngredients.length >= 3 ? { ingredient_names: selectedIngredients } : {})
 				},
 				token
 			);
@@ -389,12 +389,16 @@
 
 					<div class="field-section">
 						<div class="ingredients-header">
-							<span class="md-label">Selecciona al menos 3 ingredientes de tu despensa</span>
+							<span class="md-label">Ingredientes (opcional: 0 usa toda tu despensa, o mínimo 3)</span>
 							<span
 								class="selection-counter"
-								class:ready={selectedIngredients.length >= 3}
+								class:ready={selectedIngredients.length === 0 || selectedIngredients.length >= 3}
 							>
-								{selectedIngredients.length} / 3 mín.
+								{#if selectedIngredients.length === 0}
+									Toda la despensa
+								{:else}
+									{selectedIngredients.length} / 3 mín.
+								{/if}
 							</span>
 						</div>
 
@@ -423,9 +427,9 @@
 									</button>
 								{/each}
 							</div>
-							{#if pantryOptions.length < 3}
+							{#if selectedIngredients.length > 0 && selectedIngredients.length < 3}
 								<p class="pantry-hint">
-									Tienes {pantryOptions.length} ingrediente(s); necesitas al menos 3 en tu despensa.
+									Si eliges ingredientes, debes seleccionar al menos 3 (o deseleccionarlos todos).
 								</p>
 							{/if}
 						{/if}
@@ -434,7 +438,9 @@
 					<button
 						type="submit"
 						class="md-btn-filled"
-						disabled={isGeneratingMeal || isLoadingMealPantry || selectedIngredients.length < 3}
+						disabled={isGeneratingMeal ||
+							isLoadingMealPantry ||
+							(selectedIngredients.length > 0 && selectedIngredients.length < 3)}
 					>
 						{isGeneratingMeal ? 'Generando platillo...' : 'Generar platillo'}
 					</button>

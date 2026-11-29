@@ -80,3 +80,10 @@ export function getMealHistory(
 		token
 	});
 }
+
+export function confirmDishCooked(mealId: string, token: string): Promise<unknown> {
+	return apiRequest<unknown>(`/api/v1/meals/${encodeURIComponent(mealId)}/confirm-cooked/`, {
+		method: 'POST',
+		token
+	});
+}

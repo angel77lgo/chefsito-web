@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { ApiRequestError, authStore, getMealHistory, type MealSuggestionOut } from '#lib';
+	import {
+		ApiRequestError,
+		authStore,
+		confirmDishCooked,
+		getMealHistory,
+		type MealSuggestionOut
+	} from '#lib';
 
 	const MEAL_TYPE_FILTERS = [
 		{ value: '', label: 'Todas' },
@@ -16,6 +22,9 @@
 	let searchQuery = $state('');
 	let meals = $state<MealSuggestionOut[]>([]);
 	let activeMeal = $state<MealSuggestionOut | null>(null);
+	let confirmingMealId = $state<string | null>(null);
+	let feedbackMessage = $state('');
+	let feedbackIsError = $state(false);
 
 	$effect(() => {
 		if (!authStore.isAuthenticated) {
@@ -77,6 +86,40 @@
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape' && activeMeal) {
 			activeMeal = null;
+		}
+	}
+
+	async function handleConfirmCooked(meal: MealSuggestionOut) {
+		const token = authStore.accessToken;
+		if (!token) {
+			await goto('/');
+			return;
+		}
+
+		confirmingMealId = meal.id;
+		feedbackMessage = '';
+		feedbackIsError = false;
+
+		try {
+			await confirmDishCooked(meal.id, token);
+			meals = meals.map((item) => (item.id === meal.id ? { ...item, status: 'cooked' } : item));
+			if (activeMeal?.id === meal.id) {
+				activeMeal = { ...activeMeal, status: 'cooked' };
+			}
+			feedbackMessage = `"${meal.title}" marcada como realizada y stock actualizado.`;
+		} catch (error) {
+			if (error instanceof ApiRequestError && error.status === 401) {
+				authStore.clear();
+				await goto('/');
+				return;
+			}
+			feedbackIsError = true;
+			feedbackMessage =
+				error instanceof ApiRequestError
+					? error.message
+					: 'No se pudo confirmar el platillo.';
+		} finally {
+			confirmingMealId = null;
 		}
 	}
 
@@ -171,28 +214,49 @@
 		{:else}
 			<div class="meals-grid">
 				{#each filteredMeals as meal (meal.id)}
-					<button
-						type="button"
-						class="md-card meal-card"
-						onclick={() => (activeMeal = meal)}
-					>
-						<div class="meal-card-top">
-							<span class="meal-type-pill">{meal.meal_type}</span>
-							<span class="meal-time-pill">
-								<span class="material-symbols-outlined" aria-hidden="true">schedule</span>
-								{meal.prep_time_minutes} min
-							</span>
-						</div>
+					<article class="md-card meal-card">
+						<button
+							type="button"
+							class="meal-card-body"
+							onclick={() => (activeMeal = meal)}
+						>
+							<div class="meal-card-top">
+								<span class="meal-type-pill">{meal.meal_type}</span>
+								<span class="meal-time-pill">
+									<span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+									{meal.prep_time_minutes} min
+								</span>
+							</div>
 
-						<h2 class="meal-title">{meal.title}</h2>
+							<h2 class="meal-title">{meal.title}</h2>
 
-						<div class="meal-card-footer">
-							<span>{meal.ingredients.length} ingredientes</span>
-							{#if meal.created_at}
-								<span>{formatDate(meal.created_at)}</span>
+							<div class="meal-card-meta">
+								<span>{meal.ingredients.length} ingredientes</span>
+								{#if meal.created_at}
+									<span>{formatDate(meal.created_at)}</span>
+								{/if}
+							</div>
+						</button>
+
+						<div class="meal-card-actions">
+							{#if meal.status === 'cooked'}
+								<span class="cooked-badge">
+									<span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+									Ya realizada
+								</span>
+							{:else}
+								<button
+									type="button"
+									class="cooked-btn"
+									disabled={confirmingMealId === meal.id}
+									onclick={() => handleConfirmCooked(meal)}
+								>
+									<span class="material-symbols-outlined" aria-hidden="true">task_alt</span>
+									{confirmingMealId === meal.id ? 'Actualizando...' : 'Ya se realizó'}
+								</button>
 							{/if}
 						</div>
-					</button>
+					</article>
 				{/each}
 			</div>
 		{/if}
@@ -253,7 +317,42 @@
 					{/each}
 				</ol>
 			</div>
+
+			{#if activeMeal.status !== 'cooked'}
+				<button
+					type="button"
+					class="md-btn-filled"
+					disabled={confirmingMealId === activeMeal.id}
+					onclick={() => activeMeal && handleConfirmCooked(activeMeal)}
+				>
+					{confirmingMealId === activeMeal.id
+						? 'Reduciendo stock...'
+						: 'Ya se realizó (reducir stock)'}
+				</button>
+			{/if}
 		</div>
+	</div>
+{/if}
+
+{#if feedbackMessage}
+	<div
+		class="snackbar floating-snackbar"
+		class:is-error={feedbackIsError}
+		role="status"
+		aria-live="polite"
+	>
+		<span class="material-symbols-outlined" aria-hidden="true">
+			{feedbackIsError ? 'error' : 'check_circle'}
+		</span>
+		<span>{feedbackMessage}</span>
+		<button
+			type="button"
+			class="snackbar-close"
+			onclick={() => (feedbackMessage = '')}
+			aria-label="Cerrar notificación"
+		>
+			<span class="material-symbols-outlined" aria-hidden="true">close</span>
+		</button>
 	</div>
 {/if}
 
@@ -447,14 +546,11 @@
 	}
 
 	.meal-card {
-		padding: 1.35rem;
+		padding: 1.25rem;
 		border-radius: 18px;
 		display: flex;
 		flex-direction: column;
-		gap: 0.85rem;
-		text-align: left;
-		font-family: inherit;
-		cursor: pointer;
+		gap: 0.9rem;
 		transition:
 			transform 0.14s ease,
 			border-color 0.16s ease,
@@ -464,6 +560,117 @@
 	.meal-card:hover {
 		transform: translateY(-2px);
 		border-color: var(--color-primary);
+	}
+
+	.meal-card-body {
+		border: none;
+		background: transparent;
+		padding: 0;
+		text-align: left;
+		font-family: inherit;
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		cursor: pointer;
+		flex: 1;
+	}
+
+	.meal-card-meta {
+		margin-top: auto;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		font-size: 0.82rem;
+		color: var(--color-text-secondary);
+	}
+
+	.meal-card-actions {
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--color-border);
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+	}
+
+	.cooked-btn {
+		width: 100%;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.45rem;
+		border: 1.5px solid var(--palette-navy);
+		background-color: transparent;
+		color: var(--palette-navy);
+		padding: 0.55rem 1rem;
+		border-radius: 9999px;
+		font-family: inherit;
+		font-size: 0.86rem;
+		font-weight: 700;
+		cursor: pointer;
+		transition:
+			background-color 0.15s ease,
+			color 0.15s ease;
+	}
+
+	.cooked-btn .material-symbols-outlined {
+		font-size: 18px;
+	}
+
+	.cooked-btn:hover:not(:disabled) {
+		background-color: var(--palette-navy);
+		color: var(--palette-cream);
+	}
+
+	.cooked-btn:disabled {
+		opacity: 0.65;
+		cursor: not-allowed;
+	}
+
+	.cooked-badge {
+		width: 100%;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4rem;
+		padding: 0.5rem 1rem;
+		border-radius: 9999px;
+		background-color: var(--color-surface-subtle);
+		color: var(--palette-navy);
+		font-size: 0.84rem;
+		font-weight: 700;
+	}
+
+	.cooked-badge .material-symbols-outlined {
+		font-size: 18px;
+		color: var(--color-secondary);
+	}
+
+	.floating-snackbar {
+		position: fixed;
+		bottom: 1.5rem;
+		left: 50%;
+		transform: translateX(-50%);
+		z-index: 60;
+		max-width: min(92vw, 560px);
+		box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-navy) 28%, transparent);
+	}
+
+	.snackbar-close {
+		margin-left: auto;
+		border: none;
+		background: transparent;
+		color: var(--palette-cream);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0.2rem;
+		border-radius: 9999px;
+		cursor: pointer;
+	}
+
+	.snackbar-close:hover {
+		background-color: color-mix(in srgb, var(--palette-cream) 16%, transparent);
 	}
 
 	.meal-card-top,
@@ -511,18 +718,6 @@
 		font-weight: 700;
 		color: var(--color-text-primary);
 		line-height: 1.3;
-	}
-
-	.meal-card-footer {
-		margin-top: auto;
-		padding-top: 0.65rem;
-		border-top: 1px solid var(--color-border);
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-		font-size: 0.82rem;
-		color: var(--color-text-secondary);
 	}
 
 	.meal-detail-modal {
