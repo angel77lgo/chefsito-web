@@ -16,7 +16,8 @@ export {
 	getMealHistory,
 	getPantry,
 	loginUser,
-	registerUser
+	registerUser,
+	testTelegramLink
 } from './api/services';
 export type {
 	GetMealHistoryParams,
@@ -29,6 +30,8 @@ export type {
 	PantryTextIn,
 	StructuredPantryItemOut,
 	StructuredPantryOut,
+	TelegramTestIn,
+	TelegramTestOut,
 	TokenOut,
 	UserLoginIn,
 	UserOut,

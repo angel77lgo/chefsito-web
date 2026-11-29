@@ -3,6 +3,7 @@ export interface UserOut {
 	email: string;
 	name: string;
 	is_active: boolean;
+	telegram_chat_id?: string;
 	created_at: string;
 }
 
@@ -22,6 +23,18 @@ export interface TokenOut {
 	refresh_token: string;
 	token_type: string;
 	user: UserOut;
+}
+
+export interface TelegramTestIn {
+	chat_id?: string;
+	message?: string;
+}
+
+export interface TelegramTestOut {
+	status: string;
+	communication_id: string;
+	telegram_message_id?: number | null;
+	error?: string | null;
 }
 
 export interface PantryTextIn {

@@ -11,6 +11,7 @@
 		createManualMeal,
 		getMealHistory,
 		getPantry,
+		testTelegramLink,
 		type MealSuggestionOut,
 		type StructuredPantryItemOut,
 		type StructuredPantryOut
@@ -46,6 +47,21 @@
 	let pantryModalError = $state('');
 
 	let isMealModalOpen = $state(false);
+
+	let isTelegramModalOpen = $state(false);
+	let telegramChatId = $state(
+		typeof window !== 'undefined' ? localStorage.getItem('chefsito.telegramChatId') || '' : ''
+	);
+	let telegramLinkedChatId = $state(
+		typeof window !== 'undefined' ? localStorage.getItem('chefsito.telegramChatId') || '' : ''
+	);
+	let telegramMessage = $state('');
+	let isSendingTelegram = $state(false);
+	let telegramFeedback = $state('');
+	let telegramFeedbackIsError = $state(false);
+	const telegramBotUsername = (
+		(import.meta.env.PUBLIC_TELEGRAM_BOT_USERNAME as string | undefined) || ''
+	).replace(/^@/, '');
 	let selectedMealType = $state<string>('comida');
 	let pantryOptions = $state<StructuredPantryItemOut[]>([]);
 	let selectedIngredients = $state<string[]>([]);
@@ -221,10 +237,84 @@
 		isMealModalOpen = false;
 	}
 
+	function openTelegramModal() {
+		telegramFeedback = '';
+		telegramFeedbackIsError = false;
+		isTelegramModalOpen = true;
+	}
+
+	function closeTelegramModal() {
+		isTelegramModalOpen = false;
+	}
+
+	function handleTelegramUnlink() {
+		telegramLinkedChatId = '';
+		telegramChatId = '';
+		telegramFeedback = 'Telegram desvinculado de este navegador.';
+		telegramFeedbackIsError = false;
+		if (typeof window !== 'undefined') {
+			localStorage.removeItem('chefsito.telegramChatId');
+		}
+	}
+
+	async function handleTelegramLink(event: SubmitEvent) {
+		event.preventDefault();
+		const token = authStore.accessToken;
+		if (!token) {
+			goto('/auth');
+			return;
+		}
+		const trimmedChatId = telegramChatId.trim();
+		if (!trimmedChatId) {
+			telegramFeedback = 'Ingresa tu Chat ID de Telegram para continuar.';
+			telegramFeedbackIsError = true;
+			return;
+		}
+
+		isSendingTelegram = true;
+		telegramFeedback = '';
+		telegramFeedbackIsError = false;
+
+		try {
+			const res = await testTelegramLink(
+				{
+					chat_id: trimmedChatId,
+					message: telegramMessage.trim() || undefined
+				},
+				token
+			);
+
+			if (res.status === 'DELIVERED') {
+				telegramLinkedChatId = trimmedChatId;
+				if (typeof window !== 'undefined') {
+					localStorage.setItem('chefsito.telegramChatId', trimmedChatId);
+				}
+				telegramFeedback = 'Telegram vinculado. Revisa tu chat para confirmar el mensaje de prueba.';
+				telegramFeedbackIsError = false;
+				achievementToast = 'Telegram vinculado correctamente';
+				setTimeout(() => {
+					achievementToast = '';
+				}, 3200);
+			} else {
+				telegramFeedback = res.error || 'No se pudo entregar el mensaje de prueba.';
+				telegramFeedbackIsError = true;
+			}
+		} catch (err) {
+			telegramFeedback =
+				err instanceof ApiRequestError
+					? err.message
+					: 'Error de conexión al intentar vincular Telegram.';
+			telegramFeedbackIsError = true;
+		} finally {
+			isSendingTelegram = false;
+		}
+	}
+
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
 			if (isPantryModalOpen) closePantryModal();
 			if (isMealModalOpen) closeMealModal();
+			if (isTelegramModalOpen) closeTelegramModal();
 		}
 	}
 
@@ -388,11 +478,11 @@
 
 					<hr class="side-divider" />
 
-					<button type="button" class="side-menu-item side-telegram tactile-btn" title="Conecta tu cuenta con el bot de Telegram">
+					<button type="button" class="side-menu-item side-telegram tactile-btn" onclick={openTelegramModal} title="Conecta tu cuenta con el bot de Telegram">
 						<span class="side-icon" aria-hidden="true">
 							<span class="material-symbols-outlined">send</span>
 						</span>
-						<span class="side-title">Conectar Telegram</span>
+						<span class="side-title">{telegramLinkedChatId ? 'Telegram vinculado' : 'Conectar Telegram'}</span>
 					</button>
 
 					<button type="button" class="side-menu-item side-slate tactile-btn" onclick={() => goto('/architecture')} title="Explora el mapa interactivo de arquitectura">
@@ -602,6 +692,126 @@
 				</label>
 
 				<button type="submit" class="md-btn-filled">Enviar</button>
+			</form>
+		</div>
+	</div>
+{/if}
+
+{#if isTelegramModalOpen}
+	<div
+		class="md-modal-backdrop"
+		role="presentation"
+		onclick={(e) => {
+			if (e.target === e.currentTarget) closeTelegramModal();
+		}}
+	>
+		<div
+			class="md-card md-modal"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="telegram-modal-title"
+		>
+			<div class="md-modal-header">
+				<h2 id="telegram-modal-title">
+					{telegramLinkedChatId ? 'Telegram vinculado' : 'Vincular Telegram'}
+				</h2>
+				<button type="button" class="icon-btn" onclick={closeTelegramModal} aria-label="Cerrar modal">
+					<span class="material-symbols-outlined" aria-hidden="true">close</span>
+				</button>
+			</div>
+
+			{#if telegramLinkedChatId}
+				<div class="snackbar" style="margin-bottom: 1rem;">
+					<span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+					<span>Conectado al Chat ID <strong>{telegramLinkedChatId}</strong></span>
+				</div>
+			{:else}
+				<div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.25rem; font-size: 0.9rem;">
+					<div>
+						<strong>1. Inicia el bot de Chefsito:</strong>
+						{#if telegramBotUsername}
+							<div style="margin-top: 0.4rem;">
+								<a
+									href="https://t.me/{telegramBotUsername}"
+									target="_blank"
+									rel="noopener noreferrer"
+									class="md-btn-filled"
+									style="display: inline-flex; align-items: center; gap: 0.4rem; text-decoration: none; padding: 0.5rem 1rem; font-size: 0.85rem;"
+								>
+									<span class="material-symbols-outlined" style="font-size: 1.1rem;" aria-hidden="true">open_in_new</span>
+									Abrir @{telegramBotUsername} en Telegram
+								</a>
+							</div>
+						{/if}
+						<div style="margin-top: 0.3rem; opacity: 0.8;">Presiona <strong>Iniciar</strong> (<code>/start</code>) dentro del chat.</div>
+					</div>
+					<div>
+						<strong>2. Obtén tu Chat ID:</strong>
+						<div style="opacity: 0.8;">Escríbele a <code>@userinfobot</code> en Telegram y copia el número que te responde.</div>
+					</div>
+					<div>
+						<strong>3. Pégalo aquí abajo</strong> y presiona <em>Probar y vincular</em>.
+					</div>
+				</div>
+			{/if}
+
+			<form onsubmit={handleTelegramLink} class="modal-form">
+				{#if telegramFeedback}
+					<div class="snackbar {telegramFeedbackIsError ? 'is-error' : ''}" role="alert">
+						<span class="material-symbols-outlined" aria-hidden="true">
+							{telegramFeedbackIsError ? 'error' : 'check_circle'}
+						</span>
+						<span>{telegramFeedback}</span>
+					</div>
+				{/if}
+
+				<label class="md-field">
+					<span class="md-label">Chat ID de Telegram</span>
+					<span class="md-input-wrap">
+						<span class="material-symbols-outlined leading-icon" aria-hidden="true">send</span>
+						<input
+							type="text"
+							bind:value={telegramChatId}
+							placeholder="Ej. 123456789"
+							autocomplete="off"
+							required
+						/>
+					</span>
+				</label>
+
+				<label class="md-field">
+					<span class="md-label">Mensaje de prueba (opcional)</span>
+					<span class="md-input-wrap">
+						<span class="material-symbols-outlined leading-icon" aria-hidden="true">chat</span>
+						<input
+							type="text"
+							bind:value={telegramMessage}
+							placeholder="Hola desde Chefsito!"
+							autocomplete="off"
+						/>
+					</span>
+				</label>
+
+				<div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+					<button type="submit" class="md-btn-filled" style="flex: 1;" disabled={isSendingTelegram}>
+						{isSendingTelegram
+							? 'Enviando...'
+							: telegramLinkedChatId
+								? 'Enviar prueba / Actualizar'
+								: 'Probar y vincular'}
+					</button>
+					{#if telegramLinkedChatId}
+						<button
+							type="button"
+							class="tactile-btn"
+							style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.7rem 1.15rem; border-radius: 999px; border: 1px solid rgba(234, 84, 85, 0.45); background: transparent; color: #c0392b; font-weight: 600; font-size: 0.9rem; cursor: pointer;"
+							onclick={handleTelegramUnlink}
+						>
+							<span class="material-symbols-outlined" style="font-size: 1.05rem;" aria-hidden="true">link_off</span>
+							Desvincular
+						</button>
+					{/if}
+				</div>
 			</form>
 		</div>
 	</div>

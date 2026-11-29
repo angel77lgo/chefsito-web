@@ -7,6 +7,8 @@ import type {
 	PantryItemOut,
 	PantryTextIn,
 	StructuredPantryOut,
+	TelegramTestIn,
+	TelegramTestOut,
 	TokenOut,
 	UserLoginIn,
 	UserOut,
@@ -24,6 +26,17 @@ export function loginUser(payload: UserLoginIn): Promise<TokenOut> {
 	return apiRequest<TokenOut>('/api/v1/users/login/', {
 		method: 'POST',
 		body: payload
+	});
+}
+
+export function testTelegramLink(
+	payload: TelegramTestIn,
+	token: string
+): Promise<TelegramTestOut> {
+	return apiRequest<TelegramTestOut>('/api/v1/users/telegram/link/', {
+		method: 'POST',
+		body: payload,
+		token
 	});
 }
 
