@@ -239,7 +239,7 @@
 						</button>
 
 						<div class="meal-card-actions">
-							{#if meal.status === 'cooked'}
+							{#if meal.status.toLowerCase() === 'cooked'}
 								<span class="cooked-badge">
 									<span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
 									Ya realizada
@@ -318,7 +318,7 @@
 				</ol>
 			</div>
 
-			{#if activeMeal.status !== 'cooked'}
+			{#if activeMeal.status.toLowerCase() !== 'cooked'}
 				<button
 					type="button"
 					class="md-btn-filled"
