@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { authStore } from '../stores/auth.svelte';
 	import { getWorkflowRuns, getWorkflowRunDetail } from '../api/services';
 	import type { WorkflowRunSummary, WorkflowRunDetail, WorkflowNode } from '../api/types';
 
@@ -25,7 +26,12 @@
 		isLoadingRuns = true;
 		errorMessage = null;
 		try {
-			const token = localStorage.getItem('token') || '';
+			const token = authStore.accessToken || '';
+			if (!token) {
+				errorMessage = 'No hay sesión activa.';
+				isLoadingRuns = false;
+				return;
+			}
 			runs = await getWorkflowRuns(token);
 			if (runs.length > 0 && !selectedRunId) {
 				await selectRun(runs[0].id);
@@ -42,7 +48,8 @@
 		isLoadingDetail = true;
 		selectedNode = null;
 		try {
-			const token = localStorage.getItem('token') || '';
+			const token = authStore.accessToken || '';
+			if (!token) return;
 			currentDetail = await getWorkflowRunDetail(runId, token);
 			if (currentDetail.nodes.length > 0) {
 				selectedNode = currentDetail.nodes[0];
@@ -62,7 +69,7 @@
 	});
 
 	function handleMouseDown(e: MouseEvent) {
-		if ((e.target as HTMLElement).closest('.n8n-node')) return;
+		if ((e.target as HTMLElement).closest('.workflow-node')) return;
 		isPanning = true;
 		panStart = { x: e.clientX - pan.x, y: e.clientY - pan.y };
 	}
@@ -82,7 +89,7 @@
 		zoom = Math.min(Math.max(zoom * factor, 0.4), 2.2);
 	}
 
-	// Layout nodes in a clean pipeline (n8n horizontal flow layout)
+	// Layout nodes in a clean pipeline (horizontal flow layout)
 	function getNodePosition(index: number) {
 		return {
 			x: index * (NODE_W + HORIZONTAL_GAP) + 30,
@@ -110,7 +117,7 @@
 	}
 </script>
 
-<div class="n8n-wrapper">
+<div class="workflow-canvas-wrapper">
 	<!-- Sidebar: Runs List -->
 	<aside class="runs-sidebar">
 		<div class="sidebar-header">
@@ -144,7 +151,6 @@
 						<div class="run-meta">
 							<span>{run.transitions_count} pasos</span>
 							<span>•</span>
-							<span>{run.total_tokens} tokens</span>
 							<span>•</span>
 							<span>{run.total_latency_ms}ms</span>
 						</div>
@@ -162,7 +168,7 @@
 		onmouseup={handleMouseUp}
 		onwheel={handleWheel}
 		role="region"
-		aria-label="Lienzo de visualización tipo n8n"
+		aria-label="Lienzo de visualización de workflows"
 	>
 		<!-- Canvas Overlay Stats -->
 		{#if currentDetail}
@@ -175,9 +181,10 @@
 		{/if}
 
 		<div class="canvas-zoom-controls">
-			<button onclick={() => (zoom = Math.min(zoom * 1.15, 2.2))}>+</button>
-			<button onclick={() => (zoom = Math.max(zoom * 0.85, 0.4))}>-</button>
-			<button onclick={() => { zoom = 1; pan = { x: 50, y: 120 }; }}>Reset</button>
+			<button type="button" onclick={() => (zoom = Math.min(zoom * 1.15, 2.2))} title="Acercar">+</button>
+			<span class="zoom-pct">{Math.round(zoom * 100)}%</span>
+			<button type="button" onclick={() => (zoom = Math.max(zoom * 0.85, 0.4))} title="Alejar">−</button>
+			<button type="button" onclick={() => { zoom = 1; pan = { x: 50, y: 120 }; }} title="Restablecer vista">Reset</button>
 		</div>
 
 		<!-- Interactive Graph (SVG + HTML Nodes) -->
@@ -190,12 +197,6 @@
 			>
 				<!-- SVG Curved Edges -->
 				<svg class="edges-svg" width="3000" height="600">
-					<defs>
-						<linearGradient id="edgeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-							<stop offset="0%" stop-color="#ff9e00" />
-							<stop offset="100%" stop-color="#00b4d8" />
-						</linearGradient>
-					</defs>
 					{#each currentDetail.edges as edge}
 						{@const sourceIndex = currentDetail.nodes.findIndex((n: WorkflowNode) => n.id === edge.source)}
 						{@const targetIndex = currentDetail.nodes.findIndex((n: WorkflowNode) => n.id === edge.target)}
@@ -212,7 +213,7 @@
 								class="edge-path"
 							/>
 							{#if edge.label}
-								<rect x={cx - 24} y={(y1 + y2) / 2 - 10} width="48" height="20" rx="6" fill="#132337" />
+								<rect x={cx - 24} y={(y1 + y2) / 2 - 10} width="48" height="20" rx="6" fill="#002b5b" />
 								<text x={cx} y={(y1 + y2) / 2 + 4} text-anchor="middle" class="edge-text">{edge.label}</text>
 							{/if}
 						{/if}
@@ -223,7 +224,7 @@
 				{#each currentDetail.nodes as node, index}
 					{@const pos = getNodePosition(index)}
 					<div
-						class="n8n-node"
+						class="workflow-node"
 						class:selected={selectedNode?.id === node.id}
 						style="left: {pos.x}px; top: {pos.y}px; width: {NODE_W}px; border-left: 5px solid {getNodeColor(node.type)};"
 						onclick={() => (selectedNode = node)}
@@ -241,15 +242,30 @@
 								{node.type.substring(0, 2).toUpperCase()}
 							</span>
 							<div class="node-title-group">
-								<span class="node-type">{node.type}</span>
+								<span class="node-type">Paso {index + 1} · {node.type}</span>
 								<h4 class="node-label">{node.label}</h4>
 							</div>
 						</div>
 
-						<p class="node-summary">{node.summary}</p>
+						<p class="node-summary">
+							{node.summary || `Ejecución en estado ${node.state || node.status}`}
+						</p>
+
+						{#if node.metadata && Object.keys(node.metadata).length > 0}
+							<div class="node-meta-chips">
+								{#each Object.entries(node.metadata ?? {}).slice(0, 2) as [k, v]}
+									{#if typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'}
+										<span class="meta-chip" title="{k}: {String(v)}">{k}: {String(v)}</span>
+									{/if}
+								{/each}
+							</div>
+						{/if}
 
 						<div class="node-footer">
 							<span class="node-status-pill {node.status}">{node.status}</span>
+							{#if node.state}
+								<span class="node-state-text">{node.state}</span>
+							{/if}
 							{#if node.latency_ms > 0}
 								<span class="node-latency">{node.latency_ms}ms</span>
 							{/if}
@@ -270,7 +286,26 @@
 		<aside class="node-inspector">
 			<div class="inspector-header">
 				<h3>Detalle del Nodo</h3>
-				<button class="close-btn" onclick={() => (selectedNode = null)}>×</button>
+				<div class="inspector-nav">
+					{#if currentDetail}
+						{@const idx = currentDetail.nodes.findIndex((n: WorkflowNode) => n.id === selectedNode?.id)}
+						<button
+							type="button"
+							class="nav-step-btn"
+							disabled={idx <= 0}
+							onclick={() => { if (idx > 0) selectedNode = currentDetail!.nodes[idx - 1]; }}
+							title="Nodo anterior"
+						>←</button>
+						<button
+							type="button"
+							class="nav-step-btn"
+							disabled={idx === -1 || idx >= currentDetail.nodes.length - 1}
+							onclick={() => { if (idx < currentDetail!.nodes.length - 1) selectedNode = currentDetail!.nodes[idx + 1]; }}
+							title="Siguiente nodo"
+						>→</button>
+					{/if}
+					<button class="close-btn" onclick={() => (selectedNode = null)}>×</button>
+				</div>
 			</div>
 
 			<div class="inspector-body">
@@ -293,10 +328,6 @@
 
 				<div class="info-row">
 					<div>
-						<label>Tokens</label>
-						<span>{selectedNode.tokens_used}</span>
-					</div>
-					<div>
 						<label>Latencia</label>
 						<span>{selectedNode.latency_ms} ms</span>
 					</div>
@@ -317,12 +348,12 @@
 </div>
 
 <style>
-	.n8n-wrapper {
+	.workflow-canvas-wrapper {
 		display: flex;
 		height: 100%;
 		width: 100%;
-		background: #091424;
-		color: #e2e8f0;
+		background: var(--color-bg, #f9f5eb); color: var(--color-text-primary, #002b5b);
+		color: var(--color-text-primary, #002b5b);
 		position: relative;
 		overflow: hidden;
 		user-select: none;
@@ -331,7 +362,7 @@
 	/* Sidebar */
 	.runs-sidebar {
 		width: 290px;
-		background: #0a192f;
+		background: var(--color-surface, #ffffff);
 		border-right: 1px solid rgba(255, 255, 255, 0.08);
 		display: flex;
 		flex-direction: column;
@@ -343,7 +374,7 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 1rem 1.25rem;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+		border-bottom: 1px solid rgba(0, 43, 91, 0.12);
 	}
 
 	.sidebar-header h3 {
@@ -354,9 +385,9 @@
 	}
 
 	.refresh-btn {
-		background: rgba(255, 255, 255, 0.08);
+		background: var(--color-bg, #f9f5eb);
 		border: none;
-		color: #cbd5e1;
+		color: var(--color-text-secondary, #2d4059);
 		font-size: 1.1rem;
 		border-radius: 6px;
 		cursor: pointer;
@@ -373,8 +404,8 @@
 	}
 
 	.run-item {
-		background: #112240;
-		border: 1px solid rgba(255, 255, 255, 0.06);
+		background: var(--color-surface, #ffffff);
+		border: 1px solid rgba(0, 43, 91, 0.14);
 		border-radius: 8px;
 		padding: 0.75rem;
 		text-align: left;
@@ -385,12 +416,12 @@
 
 	.run-item:hover {
 		border-color: #38bdf8;
-		background: #162b4d;
+		background: var(--color-bg, #f9f5eb);
 	}
 
 	.run-item.active {
-		border-color: #0ea5e9;
-		background: #1e3a68;
+		border-color: var(--color-primary, #ea5455);
+		background: rgba(234, 84, 85, 0.08);
 		box-shadow: 0 0 12px rgba(14, 165, 233, 0.25);
 	}
 
@@ -426,7 +457,7 @@
 
 	.run-date {
 		font-size: 0.72rem;
-		color: #94a3b8;
+		color: var(--color-text-secondary, #2d4059);
 	}
 
 	.run-title {
@@ -436,20 +467,20 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		color: #f8fafc;
+		color: var(--color-text-primary, #002b5b);
 	}
 
 	.run-meta {
 		display: flex;
 		gap: 0.4rem;
 		font-size: 0.7rem;
-		color: #94a3b8;
+		color: var(--color-text-secondary, #2d4059);
 	}
 
 	.sidebar-loading, .sidebar-empty {
 		padding: 2rem 1.5rem;
 		text-align: center;
-		color: #94a3b8;
+		color: var(--color-text-secondary, #2d4059);
 		font-size: 0.85rem;
 	}
 
@@ -465,9 +496,7 @@
 		flex: 1;
 		position: relative;
 		overflow: hidden;
-		background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
-		background-size: 24px 24px;
-		cursor: grab;
+						cursor: grab;
 	}
 
 	.canvas-area:active {
@@ -478,9 +507,9 @@
 		position: absolute;
 		top: 1rem;
 		left: 1rem;
-		background: rgba(15, 23, 42, 0.85);
+		background: var(--color-surface, #ffffff); box-shadow: 0 2px 8px rgba(0, 43, 91, 0.1);
 		backdrop-filter: blur(8px);
-		border: 1px solid rgba(255, 255, 255, 0.1);
+		border: 1px solid rgba(0, 43, 91, 0.14);
 		border-radius: 8px;
 		padding: 0.5rem 0.9rem;
 		display: flex;
@@ -491,11 +520,11 @@
 	}
 
 	.meta-pill {
-		background: rgba(255, 255, 255, 0.08);
+		background: var(--color-bg, #f9f5eb);
 		padding: 0.2rem 0.5rem;
 		border-radius: 4px;
 		font-size: 0.72rem;
-		color: #94a3b8;
+		color: var(--color-text-secondary, #2d4059);
 	}
 
 	.pulse-indicator {
@@ -514,8 +543,8 @@
 		left: 1.5rem;
 		display: flex;
 		gap: 0.4rem;
-		background: rgba(15, 23, 42, 0.85);
-		border: 1px solid rgba(255, 255, 255, 0.1);
+		background: var(--color-surface, #ffffff); box-shadow: 0 2px 8px rgba(0, 43, 91, 0.1);
+		border: 1px solid rgba(0, 43, 91, 0.14);
 		border-radius: 8px;
 		padding: 0.3rem;
 		z-index: 5;
@@ -524,15 +553,19 @@
 	.canvas-zoom-controls button {
 		background: transparent;
 		border: none;
-		color: #e2e8f0;
+		color: var(--color-text-primary, #002b5b);
 		font-weight: 700;
 		padding: 0.35rem 0.65rem;
 		border-radius: 4px;
 		cursor: pointer;
 	}
 
+	.zoom-pct { font-size: 0.75rem; font-weight: 600; color: #2d4059; padding: 0 0.25rem; }
+	.inspector-nav { display: flex; align-items: center; gap: 0.35rem; }
+	.nav-step-btn { border: 1px solid rgba(0,43,91,0.16); background: #f9f5eb; color: #002b5b; border-radius: 6px; padding: 0.2rem 0.5rem; cursor: pointer; font-weight: 700; }
+	.nav-step-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 	.canvas-zoom-controls button:hover {
-		background: rgba(255, 255, 255, 0.1);
+		background: rgba(0, 43, 91, 0.08);
 	}
 
 	.canvas-world {
@@ -572,25 +605,25 @@
 		font-family: monospace;
 	}
 
-	/* N8N Node Card */
-	.n8n-node {
+	/* Workflow Node Card */
+	.workflow-node {
 		position: absolute;
-		background: #0f233f;
+		background: var(--color-surface, #ffffff); box-shadow: 0 2px 8px rgba(0, 43, 91, 0.08);
 		border-radius: 10px;
 		padding: 0.75rem;
 		box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
-		border: 1px solid rgba(255, 255, 255, 0.1);
+		border: 1px solid rgba(0, 43, 91, 0.14);
 		box-sizing: border-box;
 		cursor: pointer;
 		transition: transform 0.15s ease, box-shadow 0.15s ease;
 	}
 
-	.n8n-node:hover {
+	.workflow-node:hover {
 		transform: translateY(-2px);
 		box-shadow: 0 12px 24px rgba(14, 165, 233, 0.2);
 	}
 
-	.n8n-node.selected {
+	.workflow-node.selected {
 		box-shadow: 0 0 0 2px #38bdf8, 0 12px 28px rgba(14, 165, 233, 0.3);
 	}
 
@@ -601,7 +634,7 @@
 		height: 10px;
 		border-radius: 50%;
 		background: #38bdf8;
-		border: 2px solid #091424;
+		border: 2px solid var(--color-surface, #ffffff);
 		transform: translateY(-50%);
 	}
 
@@ -633,7 +666,7 @@
 	.node-type {
 		font-size: 0.62rem;
 		text-transform: uppercase;
-		color: #94a3b8;
+		color: var(--color-text-secondary, #2d4059);
 		display: block;
 	}
 
@@ -641,7 +674,7 @@
 		margin: 0;
 		font-size: 0.8rem;
 		font-weight: 700;
-		color: #f8fafc;
+		color: var(--color-text-primary, #002b5b);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -650,7 +683,7 @@
 	.node-summary {
 		margin: 0 0 0.5rem 0;
 		font-size: 0.68rem;
-		color: #cbd5e1;
+		color: var(--color-text-secondary, #2d4059);
 		line-height: 1.25;
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
@@ -675,17 +708,17 @@
 	.node-status-pill.success { color: #4ade80; }
 	.node-status-pill.failed { color: #f87171; }
 	.node-status-pill.in_progress { color: #fbbf24; }
-	.node-status-pill.pending { color: #94a3b8; }
+	.node-status-pill.pending { color: var(--color-text-secondary, #2d4059); }
 
 	.node-latency {
-		color: #94a3b8;
+		color: var(--color-text-secondary, #2d4059);
 	}
 
 	/* Node Inspector */
 	.node-inspector {
 		width: 320px;
-		background: #0a192f;
-		border-left: 1px solid rgba(255, 255, 255, 0.08);
+		background: var(--color-surface, #ffffff);
+		border-left: 1px solid rgba(0, 43, 91, 0.12);
 		display: flex;
 		flex-direction: column;
 		z-index: 10;
@@ -702,7 +735,7 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 1rem 1.25rem;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+		border-bottom: 1px solid rgba(0, 43, 91, 0.12);
 	}
 
 	.inspector-header h3 {
@@ -714,7 +747,7 @@
 	.close-btn {
 		background: transparent;
 		border: none;
-		color: #94a3b8;
+		color: var(--color-text-secondary, #2d4059);
 		font-size: 1.2rem;
 		cursor: pointer;
 	}
@@ -752,13 +785,13 @@
 	.summary-text {
 		margin: 0;
 		font-size: 0.8rem;
-		color: #cbd5e1;
+		color: var(--color-text-secondary, #2d4059);
 		line-height: 1.4;
 	}
 
 	.json-box {
-		background: #050d1a;
-		border: 1px solid rgba(255, 255, 255, 0.08);
+		background: var(--color-bg, #f9f5eb); color: var(--color-text-primary, #002b5b);
+		border: 1px solid rgba(0, 43, 91, 0.14);
 		border-radius: 6px;
 		padding: 0.75rem;
 		font-size: 0.7rem;
@@ -772,7 +805,28 @@
 		align-items: center;
 		justify-content: center;
 		height: 100%;
-		color: #94a3b8;
+		color: var(--color-text-secondary, #2d4059);
 		font-size: 0.9rem;
+	}
+	.node-meta-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		margin-bottom: 0.55rem;
+	}
+
+	.meta-chip {
+		display: inline-block;
+		font-size: 0.68rem;
+		font-weight: 600;
+		padding: 0.18rem 0.5rem;
+		border-radius: 6px;
+		background: rgba(0, 43, 91, 0.06);
+		border: 1px solid rgba(0, 43, 91, 0.1);
+		color: #2d4059;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 </style>

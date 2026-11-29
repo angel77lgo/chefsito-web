@@ -171,14 +171,20 @@
 </script>
 
 <div class="graph-shell">
-	<!-- Top Toolbar -->
-	<header class="toolbar">
-		<div class="brand-group">
-			<a href="/home" class="back-link" aria-label="Volver a inicio">← Home</a>
-			<div>
-				<h1>Chefsito System Graph</h1>
-				<p class="subtitle">Mapa vivo de arquitectura: Canales · Web · API · IA · Tools · Crons</p>
-			</div>
+	<!-- Layer Filters, Search & Flow Simulations -->
+	<div class="subbar">
+		<div class="layer-pills">
+			{#each Object.values(LAYERS) as layer}
+				<button
+					type="button"
+					class="layer-pill"
+					class:inactive={!activeLayers[layer.id]}
+					style="--layer-color: {layer.color}; --layer-bg: {layer.bg}"
+					onclick={() => toggleLayer(layer.id)}
+				>
+					{layer.label}
+				</button>
+			{/each}
 		</div>
 
 		<div class="controls-group">
@@ -199,24 +205,10 @@
 				<button type="button" class="reset-btn" onclick={resetView}>Reset</button>
 			</div>
 		</div>
-	</header>
+	</div>
 
-	<!-- Layer Filters & Flow Simulations -->
+	<!-- Flow Simulations -->
 	<div class="subbar">
-		<div class="layer-pills">
-			{#each Object.values(LAYERS) as layer}
-				<button
-					type="button"
-					class="layer-pill"
-					class:inactive={!activeLayers[layer.id]}
-					style="--layer-color: {layer.color}; --layer-bg: {layer.bg}"
-					onclick={() => toggleLayer(layer.id)}
-				>
-					{layer.label}
-				</button>
-			{/each}
-		</div>
-
 		<div class="sim-pills">
 			<span class="sim-label">Simular flujo:</span>
 			{#each FLOW_SIMULATIONS as sim}
@@ -274,7 +266,7 @@
 							<path
 								d={pathD}
 								fill="none"
-								stroke={highlighted ? edgeColor : 'rgba(249, 245, 235, 0.22)'}
+								stroke={highlighted ? edgeColor : 'rgba(0, 43, 91, 0.22)'}
 								stroke-width={highlighted ? 3 : 1.6}
 								stroke-dasharray={edge.protocol === 'Cron' ? '6 5' : undefined}
 								filter={highlighted ? 'url(#glow)' : undefined}
@@ -308,8 +300,8 @@
 								width={NODE_WIDTH}
 								height={NODE_HEIGHT}
 								rx="14"
-								fill="#0B192C"
-								stroke={selected ? layer.color : 'rgba(249, 245, 235, 0.18)'}
+								fill="#FFFFFF"
+								stroke={selected ? layer.color : 'rgba(0, 43, 91, 0.16)'}
 								stroke-width={selected ? 2.5 : 1.2}
 								filter={selected ? 'url(#glow)' : undefined}
 							/>
@@ -323,10 +315,10 @@
 							</text>
 
 							<!-- Title & subtitle -->
-							<text x="16" y="47" fill="#F9F5EB" font-size="13.5" font-weight="700">
+							<text x="16" y="47" fill="#002B5B" font-size="13.5" font-weight="700">
 								{node.label}
 							</text>
-							<text x="16" y="64" fill="rgba(249, 245, 235, 0.65)" font-size="11">
+							<text x="16" y="64" fill="#2D4059" font-size="11">
 								{node.subtitle}
 							</text>
 						</g>
@@ -415,8 +407,8 @@
 		display: flex;
 		flex-direction: column;
 		height: 100vh;
-		background: #061121;
-		color: #f9f5eb;
+		background: var(--color-bg, #f9f5eb);
+		color: var(--color-text-primary, #002b5b);
 		font-family: system-ui, -apple-system, sans-serif;
 		overflow: hidden;
 	}
@@ -427,8 +419,8 @@
 		justify-content: space-between;
 		gap: 1rem;
 		padding: 0.75rem 1.25rem;
-		background: #002b5b;
-		border-bottom: 1px solid rgba(249, 245, 235, 0.12);
+		background: var(--color-surface, #ffffff);
+		border-bottom: 1px solid rgba(0, 43, 91, 0.12);
 	}
 
 	.brand-group {
@@ -438,18 +430,18 @@
 	}
 
 	.back-link {
-		color: #f9f5eb;
+		color: var(--color-text-primary, #002b5b);
 		text-decoration: none;
 		font-size: 0.85rem;
 		font-weight: 600;
 		padding: 0.4rem 0.75rem;
 		border-radius: 8px;
-		background: rgba(249, 245, 235, 0.1);
+		background: rgba(0, 43, 91, 0.06);
 		transition: background 0.15s;
 	}
 
 	.back-link:hover {
-		background: rgba(249, 245, 235, 0.2);
+		background: rgba(0, 43, 91, 0.06);
 	}
 
 	h1 {
@@ -462,7 +454,7 @@
 	.subtitle {
 		margin: 0;
 		font-size: 0.78rem;
-		color: rgba(249, 245, 235, 0.72);
+		color: var(--color-text-secondary, #2d4059);
 	}
 
 	.controls-group {
@@ -472,9 +464,9 @@
 	}
 
 	.search-input {
-		background: rgba(6, 17, 33, 0.65);
-		border: 1px solid rgba(249, 245, 235, 0.2);
-		color: #f9f5eb;
+		background: var(--color-bg, #f9f5eb);
+		border: 1px solid rgba(0, 43, 91, 0.12);
+		color: var(--color-text-primary, #002b5b);
 		padding: 0.45rem 0.8rem;
 		border-radius: 8px;
 		font-size: 0.85rem;
@@ -485,17 +477,17 @@
 		display: flex;
 		align-items: center;
 		gap: 0.35rem;
-		background: rgba(6, 17, 33, 0.55);
+		background: var(--color-bg, #f9f5eb);
 		padding: 0.25rem 0.5rem;
 		border-radius: 8px;
-		border: 1px solid rgba(249, 245, 235, 0.15);
+		border: 1px solid rgba(0, 43, 91, 0.12);
 		font-size: 0.8rem;
 	}
 
 	.zoom-controls button {
 		background: transparent;
 		border: none;
-		color: #f9f5eb;
+		color: var(--color-text-primary, #002b5b);
 		cursor: pointer;
 		padding: 0.2rem 0.45rem;
 		border-radius: 6px;
@@ -503,7 +495,7 @@
 	}
 
 	.zoom-controls button:hover {
-		background: rgba(249, 245, 235, 0.14);
+		background: rgba(0, 43, 91, 0.06);
 	}
 
 	.subbar {
@@ -513,8 +505,8 @@
 		justify-content: space-between;
 		gap: 0.75rem;
 		padding: 0.6rem 1.25rem;
-		background: #0b192c;
-		border-bottom: 1px solid rgba(249, 245, 235, 0.08);
+		background: var(--color-surface, #ffffff);
+		border-bottom: 1px solid rgba(0, 43, 91, 0.12);
 	}
 
 	.layer-pills,
@@ -533,7 +525,7 @@
 		border-radius: 999px;
 		border: 1px solid var(--layer-color);
 		background: var(--layer-bg);
-		color: #f9f5eb;
+		color: var(--color-text-primary, #002b5b);
 		font-size: 0.78rem;
 		font-weight: 600;
 		cursor: pointer;
@@ -553,7 +545,7 @@
 
 	.sim-label {
 		font-size: 0.78rem;
-		color: rgba(249, 245, 235, 0.65);
+		color: var(--color-text-secondary, #2d4059);
 		margin-right: 0.25rem;
 	}
 
@@ -562,7 +554,7 @@
 		border-radius: 8px;
 		border: 1px solid rgba(240, 123, 63, 0.4);
 		background: rgba(240, 123, 63, 0.1);
-		color: #f9f5eb;
+		color: var(--color-text-primary, #002b5b);
 		font-size: 0.78rem;
 		cursor: pointer;
 	}
@@ -585,9 +577,9 @@
 	}
 
 	.sim-banner button {
-		background: rgba(249, 245, 235, 0.15);
+		background: rgba(0, 43, 91, 0.06);
 		border: none;
-		color: #f9f5eb;
+		color: var(--color-text-primary, #002b5b);
 		padding: 0.25rem 0.6rem;
 		border-radius: 6px;
 		cursor: pointer;
@@ -636,16 +628,16 @@
 		gap: 0.5rem;
 		padding: 0.35rem 0.75rem;
 		border-radius: 999px;
-		background: rgba(11, 25, 44, 0.85);
-		border: 1px solid rgba(249, 245, 235, 0.14);
+		background: rgba(255, 255, 255, 0.92);
+		border: 1px solid rgba(0, 43, 91, 0.12);
 		font-size: 0.75rem;
-		color: rgba(249, 245, 235, 0.75);
+		color: var(--color-text-secondary, #2d4059);
 		pointer-events: none;
 	}
 
 	.inspector {
-		background: #0b192c;
-		border-left: 1px solid rgba(249, 245, 235, 0.1);
+		background: var(--color-surface, #ffffff);
+		border-left: 1px solid rgba(0, 43, 91, 0.12);
 		padding: 1.15rem;
 		overflow-y: auto;
 	}
@@ -674,13 +666,13 @@
 	.inspector-tech {
 		margin: 0.2rem 0 0;
 		font-size: 0.8rem;
-		color: rgba(249, 245, 235, 0.65);
+		color: var(--color-text-secondary, #2d4059);
 	}
 
 	.inspector-desc {
 		font-size: 0.85rem;
 		line-height: 1.45;
-		color: rgba(249, 245, 235, 0.86);
+		color: var(--color-text-secondary, #2d4059);
 		margin-bottom: 1.1rem;
 	}
 
@@ -692,7 +684,7 @@
 		font-size: 0.75rem;
 		text-transform: uppercase;
 		letter-spacing: 0.05em;
-		color: rgba(249, 245, 235, 0.55);
+		color: var(--color-text-secondary, #2d4059);
 		margin: 0 0 0.5rem;
 	}
 
@@ -710,9 +702,9 @@
 		display: block;
 		padding: 0.35rem 0.55rem;
 		border-radius: 6px;
-		background: rgba(6, 17, 33, 0.7);
+		background: var(--color-bg, #f9f5eb);
 		font-size: 0.76rem;
-		color: #38bdf8;
+		color: #002b5b;
 		word-break: break-all;
 	}
 
@@ -724,26 +716,26 @@
 		gap: 0.15rem 0.4rem;
 		padding: 0.45rem 0.6rem;
 		border-radius: 8px;
-		border: 1px solid rgba(249, 245, 235, 0.1);
-		background: rgba(249, 245, 235, 0.04);
-		color: #f9f5eb;
+		border: 1px solid rgba(0, 43, 91, 0.12);
+		background: rgba(0, 43, 91, 0.06);
+		color: var(--color-text-primary, #002b5b);
 		cursor: pointer;
 		font-size: 0.82rem;
 	}
 
 	.conn-list button:hover {
-		background: rgba(249, 245, 235, 0.1);
+		background: rgba(0, 43, 91, 0.06);
 	}
 
 	.conn-list small {
 		grid-column: 2;
-		color: rgba(249, 245, 235, 0.6);
+		color: var(--color-text-secondary, #2d4059);
 		font-size: 0.72rem;
 	}
 
 	.empty-note {
 		font-size: 0.8rem;
-		color: rgba(249, 245, 235, 0.5);
+		color: var(--color-text-secondary, #2d4059);
 		margin: 0;
 	}
 
@@ -754,7 +746,7 @@
 		}
 		.inspector {
 			border-left: none;
-			border-top: 1px solid rgba(249, 245, 235, 0.1);
+			border-top: 1px solid rgba(0, 43, 91, 0.12);
 		}
 	}
 </style>

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import ArchitectureGraph from '#lib/components/ArchitectureGraph.svelte';
 	import ArchitectureGraph3D from '#lib/components/ArchitectureGraph3D.svelte';
-	import WorkflowGraphN8N from '#lib/components/WorkflowGraphN8N.svelte';
+	import WorkflowGraph from '#lib/components/WorkflowGraph.svelte';
 
-	let mode = $state<'n8n' | '3d' | '2d'>('n8n');
+	let mode = $state<'workflows' | '3d' | '2d'>('workflows');
 </script>
 
 <svelte:head>
@@ -16,16 +16,16 @@
 			<a href="/home" class="back-link">← Home</a>
 			<div>
 				<h1>
-					{mode === 'n8n' ? 'Workflows en Vivo (Tipo n8n)' : mode === '3d' ? 'Chefsito System Graph 3D' : 'Chefsito Mapa 2D'}
+					{mode === 'workflows' ? 'Flujos de Ejecución en Vivo' : mode === '3d' ? 'Chefsito System Graph 3D' : 'Chefsito Mapa 2D'}
 				</h1>
 				<p>
-					{mode === 'n8n' ? 'Trazabilidad interactiva de ejecuciones reales de IA' : 'Canales · Web · API · IA · Tools · Crons'}
+					{mode === 'workflows' ? 'Trazabilidad interactiva de workflows reales ejecutados por el usuario' : 'Canales · Web · API · IA · Tools · Crons'}
 				</p>
 			</div>
 		</div>
 		<div class="mode-switch" role="group" aria-label="Modo de visualización">
-			<button type="button" class:active={mode === 'n8n'} onclick={() => (mode = 'n8n')}>
-				Workflows n8n
+			<button type="button" class:active={mode === 'workflows'} onclick={() => (mode = 'workflows')}>
+				Workflows
 			</button>
 			<button type="button" class:active={mode === '3d'} onclick={() => (mode = '3d')}>
 				3D WebGL
@@ -37,8 +37,8 @@
 	</header>
 
 	<div class="content-body">
-		{#if mode === 'n8n'}
-			<WorkflowGraphN8N />
+		{#if mode === 'workflows'}
+			<WorkflowGraph />
 		{:else if mode === '3d'}
 			<ArchitectureGraph3D />
 		{:else}
@@ -52,8 +52,8 @@
 		display: flex;
 		flex-direction: column;
 		height: 100vh;
-		background: #061121;
-		color: #f9f5eb;
+		background: var(--color-bg, #f9f5eb);
+		color: var(--color-text-primary, #002b5b);
 		font-family: system-ui, -apple-system, sans-serif;
 		overflow: hidden;
 	}
@@ -71,8 +71,8 @@
 		justify-content: space-between;
 		gap: 1rem;
 		padding: 0.7rem 1.25rem;
-		background: #002b5b;
-		border-bottom: 1px solid rgba(249, 245, 235, 0.12);
+		background: var(--color-surface, #ffffff);
+		border-bottom: 1px solid var(--color-border, rgba(0, 43, 91, 0.12));
 	}
 
 	.brand {
@@ -82,40 +82,42 @@
 	}
 
 	.back-link {
-		color: #f9f5eb;
+		color: var(--color-text-primary, #002b5b);
 		text-decoration: none;
 		font-size: 0.85rem;
 		font-weight: 600;
 		padding: 0.4rem 0.75rem;
 		border-radius: 8px;
-		background: rgba(249, 245, 235, 0.1);
+		background: var(--color-surface-subtle, rgba(0, 43, 91, 0.06));
+		border: 1px solid var(--color-border, rgba(0, 43, 91, 0.12));
 	}
 
 	h1 {
 		margin: 0;
 		font-size: 1.05rem;
 		font-weight: 700;
+		color: var(--color-text-primary, #002b5b);
 	}
 
 	.brand p {
 		margin: 0;
 		font-size: 0.76rem;
-		color: rgba(249, 245, 235, 0.72);
+		color: var(--color-text-secondary, #2d4059);
 	}
 
 	.mode-switch {
 		display: inline-flex;
-		background: rgba(6, 17, 33, 0.55);
+		background: var(--color-bg, #f9f5eb);
 		padding: 0.25rem;
 		border-radius: 10px;
-		border: 1px solid rgba(249, 245, 235, 0.15);
+		border: 1px solid var(--color-border, rgba(0, 43, 91, 0.14));
 		gap: 0.25rem;
 	}
 
 	.mode-switch button {
 		border: none;
 		background: transparent;
-		color: rgba(249, 245, 235, 0.75);
+		color: var(--color-text-secondary, #2d4059);
 		padding: 0.35rem 0.8rem;
 		border-radius: 7px;
 		font-size: 0.8rem;

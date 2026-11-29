@@ -107,15 +107,15 @@
 				canvas.height = 64;
 				if (ctx) {
 					ctx.clearRect(0, 0, canvas.width, canvas.height);
-					ctx.fillStyle = 'rgba(11, 25, 44, 0.78)';
+					ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
 					ctx.strokeStyle = color;
-					ctx.lineWidth = 2;
+					ctx.lineWidth = 2.5;
 					ctx.beginPath();
 					ctx.roundRect(12, 10, 232, 42, 12);
 					ctx.fill();
 					ctx.stroke();
 
-					ctx.fillStyle = '#F9F5EB';
+					ctx.fillStyle = '#002B5B';
 					ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
 					ctx.textAlign = 'center';
 					ctx.textBaseline = 'middle';
@@ -135,14 +135,14 @@
 			}
 
 			const fg = new ForceGraph3D(containerEl)
-				.backgroundColor('#061121')
+				.backgroundColor('#F9F5EB')
 				.showNavInfo(false)
 				.graphData(buildGraphData())
 				.nodeLabel((node: object) => {
 					const n = node as GraphNode;
-					return `<div style="background:#0B192C;color:#F9F5EB;padding:6px 10px;border-radius:8px;border:1px solid ${LAYERS[n.layer].color};font-family:system-ui;font-size:12px;">
+					return `<div style="background:#FFFFFF;color:#002B5B;padding:6px 10px;border-radius:8px;border:1px solid ${LAYERS[n.layer].color};box-shadow:0 4px 12px rgba(0,43,91,0.12);font-family:system-ui;font-size:12px;">
 						<strong>${n.label}</strong><br/>
-						<span style="opacity:0.75">${LAYERS[n.layer].label} · ${n.tech}</span>
+						<span style="color:#2D4059">${LAYERS[n.layer].label} · ${n.tech}</span>
 					</div>`;
 				})
 				.nodeColor((node: object) => LAYERS[(node as GraphNode).layer].color)
@@ -306,8 +306,8 @@
 		flex-direction: column;
 		flex: 1;
 		min-height: 0;
-		background: #061121;
-		color: #f9f5eb;
+		background: var(--color-bg, #f9f5eb);
+		color: var(--color-text-primary, #002b5b);
 	}
 
 	.subbar {
@@ -317,8 +317,8 @@
 		justify-content: space-between;
 		gap: 0.75rem;
 		padding: 0.6rem 1.25rem;
-		background: #0b192c;
-		border-bottom: 1px solid rgba(249, 245, 235, 0.08);
+		background: var(--color-surface, #ffffff);
+		border-bottom: 1px solid var(--color-border, rgba(0, 43, 91, 0.1));
 	}
 
 	.layer-pills,
@@ -337,17 +337,10 @@
 		border-radius: 999px;
 		border: 1px solid var(--layer-color);
 		background: var(--layer-bg);
-		color: #f9f5eb;
+		color: var(--color-text-primary, #002b5b);
 		font-size: 0.78rem;
 		font-weight: 600;
 		cursor: pointer;
-	}
-
-	.layer-pill .dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--layer-color);
 	}
 
 	.layer-pill.inactive {
@@ -356,29 +349,30 @@
 
 	.sim-label {
 		font-size: 0.78rem;
-		color: rgba(249, 245, 235, 0.65);
+		color: var(--color-text-secondary, #2d4059);
 	}
 
 	.sim-pill,
 	.reset-cam-btn {
 		padding: 0.3rem 0.7rem;
 		border-radius: 8px;
-		border: 1px solid rgba(240, 123, 63, 0.4);
-		background: rgba(240, 123, 63, 0.1);
-		color: #f9f5eb;
+		border: 1px solid rgba(240, 123, 63, 0.45);
+		background: rgba(240, 123, 63, 0.12);
+		color: var(--color-text-primary, #002b5b);
 		font-size: 0.78rem;
+		font-weight: 600;
 		cursor: pointer;
 	}
 
 	.sim-pill.active {
-		background: #ea5455;
-		border-color: #ea5455;
-		font-weight: 600;
+		background: var(--color-primary, #ea5455);
+		border-color: var(--color-primary, #ea5455);
+		color: #f9f5eb;
 	}
 
 	.reset-cam-btn {
-		border-color: rgba(249, 245, 235, 0.25);
-		background: rgba(249, 245, 235, 0.08);
+		border-color: var(--color-border, rgba(0, 43, 91, 0.18));
+		background: var(--color-bg, #f9f5eb);
 	}
 
 	.workspace {
@@ -403,16 +397,16 @@
 		z-index: 10;
 		padding: 0.35rem 0.75rem;
 		border-radius: 999px;
-		background: rgba(11, 25, 44, 0.85);
-		border: 1px solid rgba(249, 245, 235, 0.14);
+		background: rgba(255, 255, 255, 0.9);
+		border: 1px solid var(--color-border, rgba(0, 43, 91, 0.14));
 		font-size: 0.75rem;
-		color: rgba(249, 245, 235, 0.75);
+		color: var(--color-text-secondary, #2d4059);
 		pointer-events: none;
 	}
 
 	.inspector {
-		background: #0b192c;
-		border-left: 1px solid rgba(249, 245, 235, 0.1);
+		background: var(--color-surface, #ffffff);
+		border-left: 1px solid var(--color-border, rgba(0, 43, 91, 0.1));
 		padding: 1.15rem;
 		overflow-y: auto;
 	}
@@ -436,18 +430,19 @@
 	.inspector-header h2 {
 		margin: 0;
 		font-size: 1.15rem;
+		color: var(--color-text-primary, #002b5b);
 	}
 
 	.inspector-tech {
 		margin: 0.2rem 0 0;
 		font-size: 0.8rem;
-		color: rgba(249, 245, 235, 0.65);
+		color: var(--color-text-secondary, #2d4059);
 	}
 
 	.inspector-desc {
 		font-size: 0.85rem;
 		line-height: 1.45;
-		color: rgba(249, 245, 235, 0.86);
+		color: var(--color-text-secondary, #2d4059);
 		margin-bottom: 1.1rem;
 	}
 
@@ -459,7 +454,7 @@
 		font-size: 0.75rem;
 		text-transform: uppercase;
 		letter-spacing: 0.05em;
-		color: rgba(249, 245, 235, 0.55);
+		color: var(--color-text-muted, #64748b);
 		margin: 0 0 0.5rem;
 	}
 
@@ -477,9 +472,10 @@
 		display: block;
 		padding: 0.35rem 0.55rem;
 		border-radius: 6px;
-		background: rgba(6, 17, 33, 0.7);
+		background: var(--color-bg, #f9f5eb);
+		border: 1px solid var(--color-border, rgba(0, 43, 91, 0.1));
 		font-size: 0.76rem;
-		color: #38bdf8;
+		color: var(--color-text-primary, #002b5b);
 		word-break: break-all;
 	}
 
@@ -491,26 +487,26 @@
 		gap: 0.15rem 0.4rem;
 		padding: 0.45rem 0.6rem;
 		border-radius: 8px;
-		border: 1px solid rgba(249, 245, 235, 0.1);
-		background: rgba(249, 245, 235, 0.04);
-		color: #f9f5eb;
+		border: 1px solid var(--color-border, rgba(0, 43, 91, 0.12));
+		background: var(--color-bg, #f9f5eb);
+		color: var(--color-text-primary, #002b5b);
 		cursor: pointer;
 		font-size: 0.82rem;
 	}
 
 	.conn-list button:hover {
-		background: rgba(249, 245, 235, 0.1);
+		background: rgba(0, 43, 91, 0.06);
 	}
 
 	.conn-list small {
 		grid-column: 2;
-		color: rgba(249, 245, 235, 0.6);
+		color: var(--color-text-secondary, #2d4059);
 		font-size: 0.72rem;
 	}
 
 	.empty-note {
 		font-size: 0.8rem;
-		color: rgba(249, 245, 235, 0.5);
+		color: var(--color-text-muted, #64748b);
 		margin: 0;
 	}
 
