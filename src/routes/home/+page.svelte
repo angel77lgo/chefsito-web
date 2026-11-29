@@ -1,12 +1,24 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { ApiRequestError, addPantryText, authStore } from '#lib';
+	import {
+		ApiRequestError,
+		addPantryText,
+		authStore,
+		getPantry,
+		type StructuredPantryOut
+	} from '#lib';
 
 	let isPantryModalOpen = $state(false);
 	let pantryInput = $state('');
 	let pantryFeedback = $state('');
+	let pantryFeedbackIsError = $state(false);
 	let pantryModalError = $state('');
-	let isSubmittingPantry = $state(false);
+
+	let isMyPantryModalOpen = $state(false);
+	let isLoadingPantry = $state(false);
+	let myPantryError = $state('');
+	let includeEmpty = $state(false);
+	let pantryData = $state<StructuredPantryOut | null>(null);
 
 	$effect(() => {
 		if (!authStore.isAuthenticated) {
@@ -20,17 +32,52 @@
 	}
 
 	function closePantryModal() {
-		if (isSubmittingPantry) return;
 		isPantryModalOpen = false;
 	}
 
-	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape' && isPantryModalOpen) {
-			closePantryModal();
+	async function loadMyPantry() {
+		const token = authStore.accessToken;
+		if (!token) {
+			await goto('/');
+			return;
+		}
+
+		isLoadingPantry = true;
+		myPantryError = '';
+		try {
+			pantryData = await getPantry(token, { include_empty: includeEmpty });
+		} catch (error) {
+			if (error instanceof ApiRequestError && error.status === 401) {
+				authStore.clear();
+				await goto('/');
+				return;
+			}
+			myPantryError =
+				error instanceof ApiRequestError
+					? error.message
+					: 'No se pudo obtener la despensa.';
+		} finally {
+			isLoadingPantry = false;
 		}
 	}
 
-	async function handlePantrySubmit(event: SubmitEvent) {
+	function openMyPantryModal() {
+		isMyPantryModalOpen = true;
+		void loadMyPantry();
+	}
+
+	function closeMyPantryModal() {
+		isMyPantryModalOpen = false;
+	}
+
+	function handleKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			if (isPantryModalOpen) closePantryModal();
+			if (isMyPantryModalOpen) closeMyPantryModal();
+		}
+	}
+
+	function handlePantrySubmit(event: SubmitEvent) {
 		event.preventDefault();
 		pantryModalError = '';
 
@@ -42,33 +89,36 @@
 
 		const token = authStore.accessToken;
 		if (!token) {
-			await goto('/');
+			goto('/');
 			return;
 		}
 
-		isSubmittingPantry = true;
-		try {
-			const created = await addPantryText({ text: value }, token);
-			const items = Array.isArray(created) ? created : [];
-			const names = items.map((item) => item.name).join(', ');
-			pantryFeedback =
-				items.length > 0
-					? `Se registraron ${items.length} ingrediente(s): ${names}.`
-					: 'Despensa actualizada correctamente.';
-			pantryInput = '';
-			isPantryModalOpen = false;
-		} catch (error) {
-			if (error instanceof ApiRequestError && error.status === 401) {
-				pantryModalError = 'Tu sesión expiró. Inicia sesión nuevamente.';
-			} else {
-				pantryModalError =
+		pantryInput = '';
+		isPantryModalOpen = false;
+		pantryFeedbackIsError = false;
+		pantryFeedback = 'Despensa enviada. Procesando ingredientes en segundo plano...';
+
+		void addPantryText({ text: value }, token)
+			.then((created) => {
+				const items = Array.isArray(created) ? created : [];
+				if (items.length > 0) {
+					const names = items.map((item) => item.name).join(', ');
+					pantryFeedbackIsError = false;
+					pantryFeedback = `Se registraron ${items.length} ingrediente(s): ${names}.`;
+				}
+			})
+			.catch(async (error) => {
+				if (error instanceof ApiRequestError && error.status === 401) {
+					authStore.clear();
+					await goto('/');
+					return;
+				}
+				pantryFeedbackIsError = true;
+				pantryFeedback =
 					error instanceof ApiRequestError
 						? error.message
 						: 'No se pudo conectar con /api/v1/pantry/text/.';
-			}
-		} finally {
-			isSubmittingPantry = false;
-		}
+			});
 	}
 
 	async function handleLogout() {
@@ -119,7 +169,7 @@
 				<span class="action-desc">Obtén ideas con lo que tienes en casa</span>
 			</button>
 
-				<button type="button" class="md-card action-btn action-slate">
+				<button type="button" class="md-card action-btn action-slate" onclick={openMyPantryModal}>
 					<span class="action-icon" aria-hidden="true">
 						<span class="material-symbols-outlined">inventory_2</span>
 					</span>
@@ -132,8 +182,15 @@
 </div>
 
 {#if pantryFeedback}
-	<div class="snackbar floating-snackbar" role="status" aria-live="polite">
-		<span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+	<div
+		class="snackbar floating-snackbar"
+		class:is-error={pantryFeedbackIsError}
+		role="status"
+		aria-live="polite"
+	>
+		<span class="material-symbols-outlined" aria-hidden="true">
+			{pantryFeedbackIsError ? 'error' : 'check_circle'}
+		</span>
 		<span>{pantryFeedback}</span>
 		<button
 			type="button"
@@ -195,10 +252,111 @@
 					</span>
 				</label>
 
-				<button type="submit" class="md-btn-filled" disabled={isSubmittingPantry}>
-					{isSubmittingPantry ? 'Enviando...' : 'Enviar'}
-				</button>
+				<button type="submit" class="md-btn-filled">Enviar</button>
 			</form>
+		</div>
+	</div>
+{/if}
+
+{#if isMyPantryModalOpen}
+	<div
+		class="md-modal-backdrop"
+		role="presentation"
+		onclick={(event) => {
+			if (event.target === event.currentTarget) closeMyPantryModal();
+		}}
+	>
+		<div
+			class="md-card md-modal pantry-view-modal"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="my-pantry-modal-title"
+		>
+			<div class="md-modal-header">
+				<h2 id="my-pantry-modal-title">Mi despensa</h2>
+				<div class="modal-header-actions">
+					<button
+						type="button"
+						class="icon-btn"
+						onclick={loadMyPantry}
+						disabled={isLoadingPantry}
+						aria-label="Actualizar despensa"
+					>
+						<span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+					</button>
+					<button
+						type="button"
+						class="icon-btn"
+						onclick={closeMyPantryModal}
+						aria-label="Cerrar modal"
+					>
+						<span class="material-symbols-outlined" aria-hidden="true">close</span>
+					</button>
+				</div>
+			</div>
+
+			<div class="pantry-toolbar">
+				<label class="md-checkbox">
+					<input
+						type="checkbox"
+						bind:checked={includeEmpty}
+						onchange={loadMyPantry}
+					/>
+					<span>Incluir agotados</span>
+				</label>
+
+				{#if pantryData}
+					<div class="pantry-stats">
+						<span class="stat-pill">{pantryData.total_items} productos</span>
+						{#if pantryData.low_stock_count > 0}
+							<span class="stat-pill warn">{pantryData.low_stock_count} por agotarse</span>
+						{/if}
+						{#if pantryData.expired_count > 0}
+							<span class="stat-pill danger">{pantryData.expired_count} caducados</span>
+						{/if}
+					</div>
+				{/if}
+			</div>
+
+			{#if myPantryError}
+				<div class="snackbar is-error" role="alert">
+					<span class="material-symbols-outlined" aria-hidden="true">error</span>
+					<span>{myPantryError}</span>
+				</div>
+			{:else if isLoadingPantry && !pantryData}
+				<p class="pantry-empty">Cargando despensa...</p>
+			{:else if !pantryData || pantryData.categories.length === 0}
+				<p class="pantry-empty">Tu despensa está vacía por ahora.</p>
+			{:else}
+				<div class="pantry-categories">
+					{#each pantryData.categories as group (group.category)}
+						<section class="category-group">
+							<header class="category-header">
+								<h3>{group.label}</h3>
+								<span class="category-count">{group.count}</span>
+							</header>
+							<ul class="category-items">
+								{#each group.items as item (item.id)}
+									<li class="pantry-item-row">
+										<div class="pantry-item-main">
+											<strong>{item.name}</strong>
+											<div class="pantry-item-flags">
+												{#if item.is_low_stock}
+													<span class="flag warn">Poco stock</span>
+												{/if}
+												{#if item.is_expired}
+													<span class="flag danger">Caducado</span>
+												{/if}
+											</div>
+										</div>
+										<span class="pantry-item-qty">{item.quantity} {item.unit}</span>
+									</li>
+								{/each}
+							</ul>
+						</section>
+					{/each}
+				</div>
+			{/if}
 		</div>
 	</div>
 {/if}
@@ -318,6 +476,144 @@
 
 	.snackbar-close:hover {
 		background-color: color-mix(in srgb, var(--palette-cream) 16%, transparent);
+	}
+
+	.pantry-view-modal {
+		max-width: 680px;
+		max-height: 85dvh;
+	}
+
+	.modal-header-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+
+	.pantry-toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+	}
+
+	.pantry-stats {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+	}
+
+	.stat-pill {
+		font-size: 0.78rem;
+		font-weight: 700;
+		padding: 0.25rem 0.65rem;
+		border-radius: 9999px;
+		background-color: var(--color-surface-subtle);
+		color: var(--color-text-primary);
+	}
+
+	.stat-pill.warn,
+	.flag.warn {
+		background-color: color-mix(in srgb, var(--palette-orange) 18%, transparent);
+		color: var(--palette-navy);
+	}
+
+	.stat-pill.danger,
+	.flag.danger {
+		background-color: color-mix(in srgb, var(--palette-coral) 18%, transparent);
+		color: var(--palette-coral);
+	}
+
+	.pantry-empty {
+		margin: 0;
+		padding: 1.5rem 0;
+		text-align: center;
+		color: var(--color-text-secondary);
+		font-size: 0.95rem;
+	}
+
+	.pantry-categories {
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 1.15rem;
+		padding-right: 0.25rem;
+	}
+
+	.category-group {
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
+	}
+
+	.category-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+
+	.category-header h3 {
+		margin: 0;
+		font-size: 0.92rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--color-text-secondary);
+	}
+
+	.category-count {
+		font-size: 0.78rem;
+		font-weight: 700;
+		color: var(--color-text-secondary);
+	}
+
+	.category-items {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+	}
+
+	.pantry-item-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.7rem 0.95rem;
+		border-radius: 12px;
+		background-color: var(--palette-cream);
+		border: 1px solid var(--color-border);
+	}
+
+	.pantry-item-main {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		flex-wrap: wrap;
+	}
+
+	.pantry-item-flags {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+
+	.flag {
+		font-size: 0.72rem;
+		font-weight: 700;
+		padding: 0.15rem 0.5rem;
+		border-radius: 9999px;
+	}
+
+	.pantry-item-qty {
+		font-weight: 700;
+		font-size: 0.9rem;
+		color: var(--palette-navy);
+		white-space: nowrap;
 	}
 
 	.action-btn {

@@ -36,3 +36,37 @@ export interface PantryItemOut {
 	unit: string;
 	expires_at: string;
 }
+
+export interface StructuredPantryItemOut {
+	id: string;
+	name: string;
+	normalized_name: string;
+	category: string;
+	quantity: number;
+	unit: string;
+	expires_at: string;
+	low_stock_threshold: number;
+	is_low_stock: boolean;
+	is_expired: boolean;
+	updated_at: string;
+}
+
+export interface PantryCategoryGroupOut {
+	category: string;
+	label: string;
+	count: number;
+	items: StructuredPantryItemOut[];
+}
+
+export interface StructuredPantryOut {
+	user_id: string;
+	total_items: number;
+	low_stock_count: number;
+	expired_count: number;
+	categories: PantryCategoryGroupOut[];
+}
+
+export interface GetPantryParams {
+	include_empty?: boolean;
+	category?: string;
+}
