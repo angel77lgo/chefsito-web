@@ -1,6 +1,9 @@
 import { apiRequest } from './client';
 import type {
+	GetMealHistoryParams,
 	GetPantryParams,
+	ManualMealIn,
+	MealSuggestionOut,
 	PantryItemOut,
 	PantryTextIn,
 	StructuredPantryOut,
@@ -45,6 +48,34 @@ export function getPantry(
 	}
 	const query = search.toString();
 	return apiRequest<StructuredPantryOut>(`/api/v1/pantry/${query ? `?${query}` : ''}`, {
+		method: 'GET',
+		token
+	});
+}
+
+export function createManualMeal(
+	payload: ManualMealIn,
+	token: string
+): Promise<MealSuggestionOut> {
+	return apiRequest<MealSuggestionOut>('/api/v1/meals/manual/', {
+		method: 'POST',
+		body: payload,
+		token
+	});
+}
+
+export function getMealHistory(
+	token: string,
+	params: GetMealHistoryParams = {}
+): Promise<MealSuggestionOut[]> {
+	const search = new URLSearchParams();
+	if (params.meal_type) search.set('meal_type', params.meal_type);
+	if (params.status) search.set('status', params.status);
+	if (params.limit !== undefined) search.set('limit', String(params.limit));
+	if (params.offset !== undefined) search.set('offset', String(params.offset));
+	const query = search.toString();
+
+	return apiRequest<MealSuggestionOut[]>(`/api/v1/meals/${query ? `?${query}` : ''}`, {
 		method: 'GET',
 		token
 	});

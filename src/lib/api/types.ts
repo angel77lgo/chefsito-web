@@ -70,3 +70,32 @@ export interface GetPantryParams {
 	include_empty?: boolean;
 	category?: string;
 }
+
+export interface ManualMealIn {
+	meal_type: string;
+	ingredient_names?: string[] | null;
+}
+
+export interface MealIngredientOut {
+	name: string;
+	quantity: number;
+	unit: string;
+}
+
+export interface MealSuggestionOut {
+	id: string;
+	meal_type: string;
+	title: string;
+	ingredients: MealIngredientOut[];
+	instructions: string[];
+	prep_time_minutes: number;
+	status: string;
+	created_at: string;
+}
+
+export interface GetMealHistoryParams {
+	meal_type?: string;
+	status?: string;
+	limit?: number;
+	offset?: number;
+}

@@ -7,9 +7,20 @@ export {
 	type PaletteKey
 } from './theme/palette';
 export { ApiRequestError } from './api/client';
-export { addPantryText, getPantry, loginUser, registerUser } from './api/services';
+export {
+	addPantryText,
+	createManualMeal,
+	getMealHistory,
+	getPantry,
+	loginUser,
+	registerUser
+} from './api/services';
 export type {
+	GetMealHistoryParams,
 	GetPantryParams,
+	ManualMealIn,
+	MealIngredientOut,
+	MealSuggestionOut,
 	PantryCategoryGroupOut,
 	PantryItemOut,
 	PantryTextIn,
