@@ -20,7 +20,7 @@
 		api: true,
 		ai: true,
 		tools: true,
-		crons: true
+		data: true
 	});
 
 	let selectedNodeId = $state<string | null>('ai-agent');
@@ -73,12 +73,6 @@
 		activeSimulationId = activeSimulationId === simId ? null : simId;
 		if (graphInstance) {
 			graphInstance
-				.linkDirectionalParticles((link: { id: string }) =>
-					activeSimulation?.edgeIds.includes(link.id) ? 5 : 2
-				)
-				.linkDirectionalParticleSpeed((link: { id: string }) =>
-					activeSimulation?.edgeIds.includes(link.id) ? 0.014 : 0.005
-				)
 				.linkWidth((link: { id: string }) =>
 					activeSimulation?.edgeIds.includes(link.id) ? 2.6 : 1.1
 				);
@@ -160,9 +154,6 @@
 				})
 				.linkOpacity(0.32)
 				.linkWidth(1.2)
-				.linkDirectionalParticles(2)
-				.linkDirectionalParticleWidth(2.4)
-				.linkDirectionalParticleSpeed(0.005)
 				.onNodeClick((node: object) => {
 					const n = node as GraphNode & { x?: number; y?: number; z?: number };
 					selectedNodeId = n.id;
@@ -179,6 +170,7 @@
 					);
 				});
 
+			(fg.controls() as { zoomSpeed: number }).zoomSpeed = 2.4;
 			fg.width(containerEl.clientWidth);
 			fg.height(containerEl.clientHeight);
 			graphInstance = fg;
@@ -304,8 +296,9 @@
 	.graph3d-shell {
 		display: flex;
 		flex-direction: column;
-		flex: 1;
+		height: 100%;
 		min-height: 0;
+		overflow-y: auto;
 		background: var(--color-bg, #f9f5eb);
 		color: var(--color-text-primary, #002b5b);
 	}
@@ -386,7 +379,7 @@
 		position: relative;
 		width: 100%;
 		height: 100%;
-		min-height: 420px;
+		min-height: 0;
 		overflow: hidden;
 	}
 
@@ -513,7 +506,7 @@
 	@media (max-width: 900px) {
 		.workspace {
 			grid-template-columns: 1fr;
-			grid-template-rows: 1fr 240px;
+			grid-template-rows: minmax(200px, 1fr) 240px;
 		}
 		.inspector {
 			border-left: none;

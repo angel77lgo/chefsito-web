@@ -3,6 +3,8 @@ import type {
 	GetMealHistoryParams,
 	GetPantryParams,
 	ManualMealIn,
+	ManualMealQueuedOut,
+	ManualMealStatusOut,
 	MealSuggestionOut,
 	PantryItemOut,
 	PantryTextIn,
@@ -68,13 +70,83 @@ export function getPantry(
 
 export function createManualMeal(
 	payload: ManualMealIn,
-	token: string
-): Promise<MealSuggestionOut> {
-	return apiRequest<MealSuggestionOut>('/api/v1/meals/manual/', {
+	token: string,
+	signal?: AbortSignal
+): Promise<ManualMealQueuedOut> {
+	return apiRequest<ManualMealQueuedOut>('/api/v1/meals/manual/', {
 		method: 'POST',
 		body: payload,
-		token
+		token,
+		signal
 	});
+}
+
+const manualMealPollInterval = 1500;
+const manualMealTimeout = 90_000;
+
+function waitForNextMealCheck(signal: AbortSignal): Promise<void> {
+	return new Promise((resolve, reject) => {
+		signal.throwIfAborted();
+		const timer = setTimeout(() => {
+			signal.removeEventListener('abort', onAbort);
+			resolve();
+		}, manualMealPollInterval);
+		function onAbort() {
+			clearTimeout(timer);
+			reject(signal.reason);
+		}
+		signal.addEventListener('abort', onAbort, { once: true });
+	});
+}
+
+export async function generateManualMeal(
+	payload: ManualMealIn,
+	token: string,
+	signal: AbortSignal
+): Promise<MealSuggestionOut> {
+	const timeout = AbortSignal.timeout(manualMealTimeout);
+	const requestSignal = AbortSignal.any([signal, timeout]);
+	try {
+		requestSignal.throwIfAborted();
+		const { run_id } = await createManualMeal(payload, token, requestSignal);
+		requestSignal.throwIfAborted();
+		const path = `/api/v1/meals/manual/${encodeURIComponent(run_id)}/`;
+
+		while (true) {
+			const result = await apiRequest<ManualMealStatusOut>(path, {
+				token,
+				signal: requestSignal,
+				cache: 'no-store'
+			});
+			requestSignal.throwIfAborted();
+			switch (result.status) {
+				case 'ready':
+					if (result.meal) return result.meal;
+					throw new Error('No pudimos mostrar la receta. Revisa tu historial de platillos.');
+				case 'needs_groceries':
+					throw new Error(
+						'No encontramos una receta con los ingredientes disponibles. Cambia tu selección o agrega ingredientes a tu despensa.'
+					);
+				case 'failed':
+					throw new Error('No se pudo generar el platillo. Inténtalo de nuevo.');
+				case 'pending':
+					await waitForNextMealCheck(requestSignal);
+					break;
+				default:
+					throw new Error('No pudimos consultar el estado del platillo. Revisa el historial.');
+			}
+		}
+	} catch (error) {
+		if (!signal.aborted && timeout.aborted) {
+			throw new Error(
+				'El platillo está tardando más de lo esperado. Puedes revisar tu historial en unos minutos.'
+			);
+		}
+		if (!signal.aborted && error instanceof TypeError) {
+			throw new Error('No pudimos conectar con Chefsito. Revisa tu conexión e inténtalo de nuevo.');
+		}
+		throw error;
+	}
 }
 
 export function getMealHistory(
@@ -114,4 +186,3 @@ export function getWorkflowRunDetail(runId: string, token: string): Promise<impo
 		token
 	});
 }
-

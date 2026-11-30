@@ -22,6 +22,26 @@
 	const NODE_H = 88;
 	const HORIZONTAL_GAP = 90;
 
+	function formatMetadata(value: unknown): string {
+		return typeof value === 'string' ? value : JSON.stringify(value, null, 2) ?? 'null';
+	}
+
+	function metadataLabel(key: string): string {
+		const labels: Record<string, string> = {
+			tool: 'Herramienta',
+			tool_name: 'Herramienta',
+			arguments: 'Argumentos',
+			result: 'Resultado',
+			decision: 'Decisión',
+			evaluation: 'Evaluación',
+			replan_reason: 'Motivo de replanificación',
+			error: 'Error',
+			attempt: 'Intento',
+			iteration: 'Iteración'
+		};
+		return labels[key] ?? key.replaceAll('_', ' ');
+	}
+
 	async function loadRuns() {
 		isLoadingRuns = true;
 		errorMessage = null;
@@ -309,9 +329,45 @@
 			</div>
 
 			<div class="inspector-body">
+				{#if currentDetail}
+					<div class="info-group">
+						<strong class="info-label">Objetivo de la ejecución</strong>
+						<p class="summary-text">{typeof currentDetail.trigger_context.objective === 'string'
+							? currentDetail.trigger_context.objective
+							: 'Sin objetivo registrado.'}</p>
+					</div>
+					<details class="info-group">
+						<summary>Contexto del disparador</summary>
+						<pre class="json-box">{formatMetadata(currentDetail.trigger_context)}</pre>
+					</details>
+					{#if currentDetail.error_reason}
+						<div class="info-group">
+							<strong class="info-label">Error de la ejecución</strong>
+							<p class="summary-text">{currentDetail.error_reason}</p>
+						</div>
+					{/if}
+					{#if currentDetail.final_output}
+						<details class="info-group">
+							<summary>Resultado final de la ejecución</summary>
+							<pre class="json-box">{formatMetadata(currentDetail.final_output)}</pre>
+						</details>
+					{/if}
+				{/if}
 				<div class="info-group">
 					<label>Nombre</label>
 					<strong>{selectedNode.label}</strong>
+				</div>
+
+				<div class="info-group">
+					<strong class="info-label">Herramientas / Decisiones / Resultados registrados</strong>
+					{#each Object.entries(selectedNode.metadata ?? {}) as [key, value]}
+						<details>
+							<summary>{metadataLabel(key)}</summary>
+							<pre class="json-box">{formatMetadata(value)}</pre>
+						</details>
+					{:else}
+						<p class="summary-text">Sin metadata registrada para este paso.</p>
+					{/each}
 				</div>
 
 				<div class="info-group">
@@ -760,7 +816,8 @@
 		gap: 1rem;
 	}
 
-	.info-group label {
+	.info-group label,
+	.info-group .info-label {
 		display: block;
 		font-size: 0.7rem;
 		text-transform: uppercase;

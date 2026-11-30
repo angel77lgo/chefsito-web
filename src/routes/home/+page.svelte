@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { onDestroy, tick } from 'svelte';
 	import { fly, scale, fade } from 'svelte/transition';
 	import { Tween } from 'svelte/motion';
 	import { cubicOut } from 'svelte/easing';
@@ -8,7 +9,6 @@
 		addPantryText,
 		authStore,
 		confirmDishCooked,
-		createManualMeal,
 		getMealHistory,
 		getPantry,
 		testTelegramLink,
@@ -16,6 +16,7 @@
 		type StructuredPantryItemOut,
 		type StructuredPantryOut
 	} from '#lib';
+	import { generateManualMeal } from '../../lib/api/services';
 	import {
 		getCategoryIcon,
 		getFreshnessInfo,
@@ -63,16 +64,23 @@
 		(import.meta.env.PUBLIC_TELEGRAM_BOT_USERNAME as string | undefined) || ''
 	).replace(/^@/, '');
 	let selectedMealType = $state<string>('comida');
-	let pantryOptions = $state<StructuredPantryItemOut[]>([]);
+	let pantryOptions = $state<StructuredPantryItemOut[] | null>(null);
 	let selectedIngredients = $state<string[]>([]);
 	let isLoadingMealPantry = $state(false);
 	let isGeneratingMeal = $state(false);
 	let mealModalError = $state('');
+	let mealGenerationFailed = $state(false);
 	let generatedMeal = $state<MealSuggestionOut | null>(null);
+	let mealModalController: AbortController | null = null;
+	let mealModalTrigger: HTMLElement | null = null;
+	let mealModalTitle = $state<HTMLHeadingElement>();
+	let mealCloseButton = $state<HTMLButtonElement>();
+	let mealSubmitButton = $state<HTMLButtonElement>();
 
 	// Command Center live state
 	let pantrySummary = $state<StructuredPantryOut | null>(null);
 	let mealHistory = $state<MealSuggestionOut[]>([]);
+	let mealHistoryRequest = 0;
 	let isLoadingDashboard = $state(false);
 	let cookingMealId = $state<string | null>(null);
 	let celebratedMealId = $state<string | null>(null);
@@ -119,17 +127,24 @@
 		if (!token) return;
 		isLoadingDashboard = true;
 		try {
-			const [pantryRes, mealsRes] = await Promise.all([
-				getPantry(token),
-				getMealHistory(token, { limit: 12, offset: 0 })
-			]);
+			const [pantryRes] = await Promise.all([getPantry(token), refreshMealHistory(token)]);
+			if (authStore.accessToken !== token) return;
 			pantrySummary = pantryRes;
-			mealHistory = mealsRes;
 			shieldTriggered = pantryRes.expired_count > 0 || pantryRes.low_stock_count > 0;
 		} catch {
 			// Silent fallback: modals still handle explicit errors
 		} finally {
 			isLoadingDashboard = false;
+		}
+	}
+
+	async function refreshMealHistory(token: string) {
+		const request = ++mealHistoryRequest;
+		try {
+			const meals = await getMealHistory(token, { limit: 12, offset: 0 });
+			if (request === mealHistoryRequest && authStore.accessToken === token) mealHistory = meals;
+		} catch {
+			// A history refresh failure does not change the recipe shown in the dialog.
 		}
 	}
 
@@ -173,11 +188,18 @@
 	}
 
 	$effect(() => {
-		if (!authStore.isAuthenticated) {
+		const token = authStore.accessToken;
+		resetMealModal();
+		if (!token) {
 			goto('/');
 		} else {
 			loadDashboardState();
 		}
+	});
+
+	onDestroy(() => {
+		mealModalController?.abort();
+		mealHistoryRequest++;
 	});
 
 	function openPantryModal() {
@@ -189,20 +211,16 @@
 		isPantryModalOpen = false;
 	}
 
-	async function loadMealPantry() {
-		const token = authStore.accessToken;
-		if (!token) {
-			await goto('/');
-			return;
-		}
-
+	async function loadMealPantry(token: string, signal: AbortSignal) {
 		isLoadingMealPantry = true;
-		mealModalError = '';
 		try {
 			const pantry = await getPantry(token);
+			if (signal.aborted || authStore.accessToken !== token) return;
 			pantryOptions = pantry.categories.flatMap((group) => group.items);
 		} catch (error) {
+			if (signal.aborted || authStore.accessToken !== token) return;
 			if (error instanceof ApiRequestError && error.status === 401) {
+				resetMealModal();
 				authStore.clear();
 				await goto('/');
 				return;
@@ -212,16 +230,41 @@
 					? error.message
 					: 'No se pudieron cargar los ingredientes de tu despensa.';
 		} finally {
-			isLoadingMealPantry = false;
+			if (!signal.aborted && authStore.accessToken === token) isLoadingMealPantry = false;
 		}
 	}
 
-	function openMealModal() {
+	function resetMealModal() {
+		mealModalController?.abort();
+		mealModalController = null;
+		mealModalTrigger = null;
+		isMealModalOpen = false;
+		isGeneratingMeal = false;
+		isLoadingMealPantry = false;
 		mealModalError = '';
+		mealGenerationFailed = false;
 		generatedMeal = null;
+		selectedMealType = 'comida';
 		selectedIngredients = [];
+		pantryOptions = null;
+	}
+
+	function openMealModal(event: MouseEvent) {
+		if (isMealModalOpen) return;
+		const token = authStore.accessToken;
+		if (!token) {
+			void goto('/');
+			return;
+		}
+
+		const controller = new AbortController();
+		mealModalController = controller;
+		mealModalTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
 		isMealModalOpen = true;
-		void loadMealPantry();
+		void loadMealPantry(token, controller.signal);
+		void tick().then(() => {
+			if (!controller.signal.aborted) mealCloseButton?.focus();
+		});
 	}
 
 	function toggleIngredient(name: string) {
@@ -233,8 +276,11 @@
 	}
 
 	function closeMealModal() {
-		if (isGeneratingMeal) return;
-		isMealModalOpen = false;
+		const trigger = mealModalTrigger;
+		resetMealModal();
+		void tick().then(() => {
+			if (!isMealModalOpen) trigger?.focus();
+		});
 	}
 
 	function openTelegramModal() {
@@ -320,7 +366,10 @@
 
 	async function handleMealSubmit(event: SubmitEvent) {
 		event.preventDefault();
+		const signal = mealModalController?.signal;
+		if (!signal || signal.aborted || isGeneratingMeal || isLoadingMealPantry || generatedMeal) return;
 		mealModalError = '';
+		mealGenerationFailed = false;
 
 		if (selectedIngredients.length > 0 && selectedIngredients.length < 3) {
 			mealModalError = 'Selecciona al menos 3 ingredientes o ninguno para usar toda tu despensa.';
@@ -334,27 +383,52 @@
 		}
 
 		isGeneratingMeal = true;
+		void tick().then(() => {
+			if (!signal.aborted && isGeneratingMeal) mealCloseButton?.focus();
+		});
+
 		try {
-			generatedMeal = await createManualMeal(
+			const meal = await generateManualMeal(
 				{
 					meal_type: selectedMealType,
 					...(selectedIngredients.length >= 3 ? { ingredient_names: selectedIngredients } : {})
 				},
-				token
+				token,
+				signal
 			);
+			if (signal.aborted || authStore.accessToken !== token) return;
+			generatedMeal = meal;
+			void refreshMealHistory(token);
+			void tick().then(() => {
+				if (!signal.aborted && generatedMeal) mealModalTitle?.focus();
+			});
 		} catch (error) {
+			if (signal.aborted || authStore.accessToken !== token) return;
 			if (error instanceof ApiRequestError && error.status === 401) {
+				resetMealModal();
 				authStore.clear();
 				await goto('/');
 				return;
 			}
+			mealGenerationFailed = true;
 			mealModalError =
-				error instanceof ApiRequestError
+				error instanceof Error && error.message
 					? error.message
-					: 'No se pudo generar el platillo.';
+					: 'No pudimos preparar la receta. Intenta de nuevo.';
+			void tick().then(() => {
+				if (!signal.aborted && mealGenerationFailed) mealSubmitButton?.focus();
+			});
 		} finally {
-			isGeneratingMeal = false;
+			if (!signal.aborted && authStore.accessToken === token) isGeneratingMeal = false;
 		}
+	}
+
+	function startAnotherMeal() {
+		const signal = mealModalController?.signal;
+		generatedMeal = null;
+		void tick().then(() => {
+			if (signal && !signal.aborted) mealModalTitle?.focus();
+		});
 	}
 
 	function handlePantrySubmit(event: SubmitEvent) {
@@ -402,6 +476,7 @@
 	}
 
 	async function handleLogout() {
+		resetMealModal();
 		authStore.clear();
 		await goto('/');
 	}
@@ -413,7 +488,7 @@
 	<title>Inicio | Chefsito</title>
 </svelte:head>
 
-<div class="home-shell">
+<div class="home-shell" inert={isMealModalOpen}>
 	<header class="topbar">
 		<div class="topbar-brand">
 			<span class="brand-pill">Chefsito</span>
@@ -832,28 +907,53 @@
 			aria-labelledby="meal-modal-title"
 		>
 			<div class="md-modal-header">
-				<h2 id="meal-modal-title">
+				<h2 id="meal-modal-title" tabindex="-1" bind:this={mealModalTitle}>
 					{generatedMeal ? generatedMeal.title : 'Generar platillo'}
 				</h2>
 				<button
 					type="button"
 					class="icon-btn"
 					onclick={closeMealModal}
-					disabled={isGeneratingMeal}
-					aria-label="Cerrar modal"
+					bind:this={mealCloseButton}
+					aria-label={isGeneratingMeal ? 'Cerrar y dejar de esperar' : 'Cerrar'}
 				>
 					<span class="material-symbols-outlined" aria-hidden="true">close</span>
 				</button>
 			</div>
 
-			{#if mealModalError}
+			<div
+				class="meal-status"
+				class:meal-wait={isGeneratingMeal}
+				role="status"
+				aria-live="polite"
+				aria-atomic="true"
+			>
+				{#if isGeneratingMeal}
+					<span class="meal-wait-icon" aria-hidden="true">
+						<span class="material-symbols-outlined">hourglass_top</span>
+					</span>
+					<div>
+						<p class="meal-wait-title">Preparando tu receta…</p>
+						<p class="meal-wait-description">Puede tardar un poco. La receta aparecerá aquí cuando esté lista.</p>
+					</div>
+				{/if}
+			</div>
+
+			{#if mealModalError && !mealGenerationFailed}
 				<div class="snackbar is-error" role="alert">
 					<span class="material-symbols-outlined" aria-hidden="true">error</span>
 					<span>{mealModalError}</span>
 				</div>
 			{/if}
 
-			{#if !generatedMeal}
+			{#if isGeneratingMeal}
+				<div class="meal-wait-actions">
+					<p>Cerrar esta ventana no cancela el pedido si ya se envió.</p>
+					<button type="button" class="secondary-pill-btn" onclick={closeMealModal}>
+						Dejar de esperar
+					</button>
+				</div>
+			{:else if !generatedMeal}
 				<form class="modal-form" onsubmit={handleMealSubmit}>
 					<div class="field-section">
 						<span class="md-label">Tipo de platillo</span>
@@ -891,11 +991,11 @@
 
 						{#if isLoadingMealPantry}
 							<p class="pantry-hint">Cargando ingredientes de tu despensa...</p>
-						{:else if pantryOptions.length === 0}
+						{:else if pantryOptions?.length === 0}
 							<p class="pantry-hint">
 								No tienes ingredientes disponibles en tu despensa. Agrega algunos primero.
 							</p>
-						{:else}
+						{:else if pantryOptions}
 							<div class="ingredients-picker" role="group" aria-label="Ingredientes de tu despensa">
 								{#each pantryOptions as item (item.id)}
 									{@const isSelected = selectedIngredients.includes(item.name)}
@@ -922,14 +1022,21 @@
 						{/if}
 					</div>
 
+					{#if mealGenerationFailed}
+						<div class="snackbar is-error" role="alert">
+							<span class="material-symbols-outlined" aria-hidden="true">error</span>
+							<span>{mealModalError}</span>
+						</div>
+					{/if}
+
 					<button
 						type="submit"
 						class="md-btn-filled"
-						disabled={isGeneratingMeal ||
-							isLoadingMealPantry ||
+						bind:this={mealSubmitButton}
+						disabled={isLoadingMealPantry ||
 							(selectedIngredients.length > 0 && selectedIngredients.length < 3)}
 					>
-						{isGeneratingMeal ? 'Generando platillo...' : 'Generar platillo'}
+						{mealGenerationFailed ? 'Volver a intentar' : 'Generar platillo'}
 					</button>
 				</form>
 			{:else}
@@ -967,7 +1074,7 @@
 						<button
 							type="button"
 							class="secondary-pill-btn"
-							onclick={() => (generatedMeal = null)}
+							onclick={startAnotherMeal}
 						>
 							Generar otro
 						</button>
@@ -981,3 +1088,64 @@
 	</div>
 {/if}
 
+<style>
+	.meal-status:not(.meal-wait) {
+		position: absolute;
+	}
+
+	.meal-wait {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+		padding: 1rem;
+		border: 1px solid var(--color-border-strong);
+		border-radius: 14px;
+		background: var(--color-surface-subtle);
+	}
+
+	.meal-wait-icon {
+		display: grid;
+		flex: 0 0 2.5rem;
+		height: 2.5rem;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--palette-navy);
+		color: var(--palette-cream);
+	}
+
+	.meal-wait-title {
+		margin: 0 0 0.25rem;
+		font-weight: 700;
+		color: var(--color-text-primary);
+	}
+
+	.meal-wait-description,
+	.meal-wait-actions p {
+		margin: 0;
+		font-size: 0.9rem;
+		line-height: 1.45;
+		color: var(--color-text-secondary);
+	}
+
+	.meal-wait-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem 1rem;
+	}
+
+	.meal-wait-actions p {
+		flex: 1 1 15rem;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.meal-wait-icon .material-symbols-outlined {
+			animation: meal-hourglass 2.4s ease-in-out 2;
+		}
+	}
+
+	@keyframes meal-hourglass {
+		0%, 65% { transform: rotate(0); }
+		90%, 100% { transform: rotate(180deg); }
+	}
+</style>

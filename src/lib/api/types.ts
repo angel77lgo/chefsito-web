@@ -89,6 +89,19 @@ export interface ManualMealIn {
 	ingredient_names?: string[] | null;
 }
 
+export interface ManualMealQueuedOut {
+	run_id: string;
+	status: string;
+	meal_type: string;
+	created_at: string;
+}
+
+export interface ManualMealStatusOut {
+	run_id: string;
+	status: 'pending' | 'ready' | 'needs_groceries' | 'failed';
+	meal: MealSuggestionOut | null;
+}
+
 export interface MealIngredientOut {
 	name: string;
 	quantity: number;
@@ -97,6 +110,7 @@ export interface MealIngredientOut {
 
 export interface MealSuggestionOut {
 	id: string;
+	run_id: string;
 	meal_type: string;
 	title: string;
 	ingredients: MealIngredientOut[];
@@ -171,4 +185,3 @@ export interface WorkflowRunDetail {
 	edges: WorkflowEdge[];
 	transitions: WorkflowTransition[];
 }
-

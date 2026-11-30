@@ -1,4 +1,4 @@
-export type LayerId = 'channels' | 'web' | 'api' | 'ai' | 'tools' | 'crons';
+export type LayerId = 'channels' | 'web' | 'api' | 'ai' | 'tools' | 'data';
 
 export interface LayerMeta {
 	id: LayerId;
@@ -39,6 +39,14 @@ export interface FlowSimulation {
 }
 
 export const LAYERS: Record<LayerId, LayerMeta> = {
+	data: {
+		id: 'data',
+		label: 'Persistencia',
+		color: '#64748B',
+		bg: 'rgba(100, 116, 139, 0.14)',
+		badge: 'DB',
+		description: 'Historial conversacional, inventario y ejecuciones persistidas'
+	},
 	channels: {
 		id: 'channels',
 		label: 'Canales',
@@ -61,7 +69,7 @@ export const LAYERS: Record<LayerId, LayerMeta> = {
 		color: '#EA5455',
 		bg: 'rgba(234, 84, 85, 0.14)',
 		badge: 'API',
-		description: 'Gateway REST, autenticación y webhooks'
+		description: 'Django Ninja REST, autenticación y webhooks'
 	},
 	ai: {
 		id: 'ai',
@@ -69,7 +77,7 @@ export const LAYERS: Record<LayerId, LayerMeta> = {
 		color: '#A855F7',
 		bg: 'rgba(168, 85, 247, 0.14)',
 		badge: 'IA',
-		description: 'Agentes LLM, NLP de despensa y recomendación'
+		description: 'Planificación estructurada de turnos y comidas'
 	},
 	tools: {
 		id: 'tools',
@@ -77,55 +85,40 @@ export const LAYERS: Record<LayerId, LayerMeta> = {
 		color: '#10B981',
 		bg: 'rgba(16, 185, 129, 0.14)',
 		badge: 'TOOL',
-		description: 'Herramientas ejecutables invocadas por la IA'
+		description: 'Herramientas deterministas, servicios y tareas Celery'
 	},
-	crons: {
-		id: 'crons',
-		label: 'Crons',
-		color: '#F59E0B',
-		bg: 'rgba(245, 158, 11, 0.14)',
-		badge: 'CRON',
-		description: 'Tareas programadas y automatizaciones'
-	}
 };
 
 export const INITIAL_NODES: GraphNode[] = [
-	// CANALES (Columna izquierda)
 	{
-		id: 'ch-whatsapp',
-		label: 'WhatsApp Bot',
-		subtitle: 'Mensajería & Audio',
-		layer: 'channels',
-		x: 90,
-		y: 120,
-		status: 'online',
-		tech: 'Meta Cloud API',
-		details: 'Recibe notas de voz, fotos de tickets y texto natural para actualizar la despensa o pedir recetas.',
-		endpoints: ['POST /webhooks/whatsapp']
+		id: 'scheduled-tasks', label: 'Celery Beat Tasks', subtitle: 'Comidas / auditoría',
+		layer: 'tools', x: 90, y: 40, status: 'active', tech: 'Celery Beat + Redis',
+		details: 'Celery Beat ejecuta run_food_waste_sweep cada hora para iniciar el runtime FOOD_WASTE; las tareas de sugerencias meal_times y auditoría periódica son flujos separados.',
+		endpoints: ['agent_core.run_food_waste_sweep', 'apps.pantry.tasks.generate_scheduled_meal_suggestions', 'apps.pantry.tasks.audit_pantry_stock']
 	},
+	// CANALES (Columna izquierda)
 	{
 		id: 'ch-telegram',
 		label: 'Telegram Bot',
-		subtitle: 'Comandos rápidos',
+		subtitle: 'Conversación en texto',
 		layer: 'channels',
 		x: 90,
-		y: 280,
+		y: 170,
 		status: 'online',
 		tech: 'Telegram Bot API',
-		details: 'Canal alternativo con botones inline para confirmar platillos cocinados y consultar inventario.',
-		endpoints: ['POST /webhooks/telegram']
+		details: 'Canal de texto: polling getUpdates mediante run_telegram_bot o entrada alternativa webhook; no implica que ambas estén activas simultáneamente. Responde con sendMessage.',
+		endpoints: ['getUpdates', 'sendMessage', 'POST /api/v1/users/telegram/webhook/']
 	},
 	{
-		id: 'ch-push',
-		label: 'Push & Alertas',
-		subtitle: 'Notificaciones',
-		layer: 'channels',
+		id: 'notifications',
+		label: 'Notifications',
+		subtitle: 'notify_user',
+		layer: 'tools',
 		x: 90,
-		y: 440,
+		y: 300,
 		status: 'active',
-		tech: 'WebPush / WhatsApp Template',
-		details: 'Envía recordatorios de caducidad próxima y sugerencias de menú antes de cada comida.',
-		endpoints: ['POST /notifications/dispatch']
+		tech: 'Telegram / WEB_PANEL',
+		details: 'Registra notificaciones en ChannelCommunication. Para TELEGRAM + OUTBOUND_PROACTIVE envía sendMessage y registra DELIVERED o FAILED; WEB_PANEL persiste la comunicación, no WebPush.'
 	},
 
 	// WEB (Columna 2)
@@ -135,11 +128,11 @@ export const INITIAL_NODES: GraphNode[] = [
 		subtitle: 'SvelteKit 5 UI',
 		layer: 'web',
 		x: 340,
-		y: 170,
+		y: 40,
 		status: 'online',
 		tech: 'Svelte 5 + Vite',
-		details: 'Aplicación principal con rutas /home, /pantry, /meals y /auth conectadas al cliente API.',
-		endpoints: ['/home', '/pantry', '/meals', '/auth']
+		details: 'Interfaz web: autenticación, despensa, comidas y explorador de workflows/arquitectura mediante cliente API.',
+		endpoints: ['/', '/auth', '/home', '/pantry', '/meals', '/architecture']
 	},
 	{
 		id: 'web-client',
@@ -147,7 +140,7 @@ export const INITIAL_NODES: GraphNode[] = [
 		subtitle: 'Token + Fetcher',
 		layer: 'web',
 		x: 340,
-		y: 360,
+		y: 170,
 		status: 'online',
 		tech: 'auth.svelte.ts + client.ts',
 		details: 'Gestiona JWT, cabeceras Authorization y tipado estricto de respuestas en src/lib/api/services.ts.',
@@ -158,14 +151,14 @@ export const INITIAL_NODES: GraphNode[] = [
 	{
 		id: 'api-gateway',
 		label: 'API Gateway',
-		subtitle: 'FastAPI / REST v1',
+		subtitle: 'Django Ninja / REST v1',
 		layer: 'api',
 		x: 610,
-		y: 120,
+		y: 40,
 		status: 'online',
-		tech: 'FastAPI + JWT',
-		details: 'Enruta peticiones autenticadas de usuarios, despensa y comidas.',
-		endpoints: ['/api/v1/users/login/', '/api/v1/users/register/']
+		tech: 'Django + NinjaAPI + JWT',
+		details: 'Routers users, pantry, meals, workflows e images. Registro/login, vinculación Telegram y webhook; JWT en endpoints protegidos.',
+		endpoints: ['POST /api/v1/users/login/', 'POST /api/v1/users/register/', 'POST /api/v1/users/telegram/link/', 'POST /api/v1/users/telegram/webhook/', 'POST /api/v1/images/upload/']
 	},
 	{
 		id: 'api-pantry',
@@ -173,11 +166,11 @@ export const INITIAL_NODES: GraphNode[] = [
 		subtitle: 'Inventario & Texto',
 		layer: 'api',
 		x: 610,
-		y: 280,
+		y: 170,
 		status: 'online',
-		tech: 'REST + NLP',
+		tech: 'REST + pantry_service',
 		details: 'Recibe texto libre o consultas estructuradas para mantener el stock de ingredientes.',
-		endpoints: ['GET /api/v1/pantry/', 'POST /api/v1/pantry/text/']
+		endpoints: ['GET /api/v1/pantry/', 'GET /api/v1/pantry/items/', 'POST /api/v1/pantry/text/']
 	},
 	{
 		id: 'api-meals',
@@ -185,159 +178,288 @@ export const INITIAL_NODES: GraphNode[] = [
 		subtitle: 'Historial & Confirmación',
 		layer: 'api',
 		x: 610,
-		y: 440,
+		y: 300,
 		status: 'online',
-		tech: 'REST + Gamification',
-		details: 'Registra comidas manuales, lista historial y confirma platillos cocinados descontando stock.',
+		tech: 'REST + AgentRun',
+		details: 'POST manual encola un AgentRun y devuelve 202; lista historial y confirma comidas mediante deduct_ingredients_for_recipe.',
 		endpoints: ['GET /api/v1/meals/', 'POST /api/v1/meals/manual/', 'POST /api/v1/meals/{id}/confirm-cooked/']
 	},
 
 	// IA (Columna 4)
 	{
 		id: 'ai-agent',
-		label: 'Chefsito Agent',
-		subtitle: 'Orquestador LLM',
+		label: 'Conversation Agent',
+		subtitle: 'run_conversation',
 		layer: 'ai',
 		x: 880,
-		y: 160,
+		y: 40,
 		status: 'active',
-		tech: 'LLM Function Calling',
-		details: 'Cerebro central que decide qué herramientas invocar según la intención del usuario o un cron.',
-		endpoints: ['agent.run(context)']
+		tech: 'LLMPort · AgentTurnSchema',
+		details: 'Observa el turno, los últimos 10 mensajes, despensa y preferencias dietéticas; plan_agent_turn devuelve AgentTurnSchema. Selecciona herramientas determinísticamente, valida resultados y replantea el turno si hace falta.',
+		endpoints: ['run_conversation', 'LLMPort.plan_agent_turn']
 	},
 	{
 		id: 'ai-nlp',
-		label: 'Pantry NLP Parser',
-		subtitle: 'Extracción estructurada',
+		label: 'Structured Turn Planner',
+		subtitle: 'LLMPort.plan_agent_turn',
 		layer: 'ai',
 		x: 880,
-		y: 330,
+		y: 170,
 		status: 'active',
-		tech: 'Structured Outputs',
-		details: 'Convierte frases como "compré 2kg de tomate y leche" en items tipados con cantidad y categoría.',
-		endpoints: ['parsePantryText()']
+		tech: 'Structured Outputs · AgentTurnSchema',
+		details: 'Recibe historial, despensa y preferencias dietéticas; devuelve un plan estructurado. El agente valida el resultado de herramientas y puede volver a planificar.',
+		endpoints: ['LLMPort.plan_agent_turn', 'AgentTurnSchema']
 	},
 	{
 		id: 'ai-recommender',
-		label: 'Meal Recommender',
-		subtitle: 'Sugerencias con IA',
+		label: 'Meal Plan Run',
+		subtitle: 'execute_meal_plan_run',
 		layer: 'ai',
 		x: 880,
-		y: 490,
+		y: 300,
 		status: 'active',
-		tech: 'RAG + Macros',
-		details: 'Genera recetas personalizadas priorizando ingredientes próximos a vencer en la despensa.',
-		endpoints: ['suggestMeals()']
+		tech: 'Validación + persistencia',
+		details: 'Ejecuta el plan de comida, valida la sugerencia y persiste MealSuggestion asociada al AgentRun.',
+		endpoints: ['execute_meal_plan_run']
 	},
 
 	// TOOLS (Columna 5)
 	{
 		id: 'tool-pantry',
-		label: 'Pantry Tool',
-		subtitle: 'CRUD Inventario',
+		label: 'Pantry Tools',
+		subtitle: 'List / Add / Consume',
 		layer: 'tools',
 		x: 1150,
-		y: 120,
+		y: 40,
 		status: 'online',
-		tech: 'Function Tool',
-		details: 'Lee, agrega y descuenta ingredientes de la despensa del usuario de forma atómica.'
+		tech: 'Pantry service / stock_service',
+		details: 'Herramientas deterministas list/add/consume del agente; delegan la lectura y actualización de inventario en pantry_service y stock_service.'
 	},
 	{
-		id: 'tool-recipes',
-		label: 'Recipe Search Tool',
-		subtitle: 'Catálogo & Match',
+		id: 'tool-suggest',
+		label: 'Suggest Meal Tool',
+		subtitle: 'suggest_meal_tool',
 		layer: 'tools',
 		x: 1150,
-		y: 280,
+		y: 170,
 		status: 'online',
-		tech: 'Vector / SQL Search',
-		details: 'Busca recetas compatibles con los ingredientes disponibles y restricciones dietéticas.'
+		tech: 'AgentRun',
+		details: 'Crea un AgentRun y llama execute_meal_plan_run para generar, validar y persistir una MealSuggestion pendiente; no descuenta stock.'
 	},
 	{
-		id: 'tool-macros',
-		label: 'Macro Calculator',
-		subtitle: 'Nutrición & Calorías',
+		id: 'tool-confirm',
+		label: 'Confirm Cooked',
+		subtitle: 'Confirmación en texto',
 		layer: 'tools',
 		x: 1150,
-		y: 440,
+		y: 300,
 		status: 'online',
-		tech: 'Nutrition Engine',
-		details: 'Calcula proteínas, carbohidratos, grasas y puntaje de aprovechamiento por platillo.'
+		tech: 'stock_service',
+		details: 'Solo tras confirmación explícita de la persona descuenta ingredientes de la despensa y cambia MealSuggestion a COOKED.'
 	},
 
-	// CRONS (Fila inferior / lateral)
 	{
-		id: 'cron-expiry',
-		label: 'Expiration Watcher',
-		subtitle: 'Diario 09:00 AM',
-		layer: 'crons',
-		x: 340,
-		y: 540,
-		status: 'scheduled',
-		tech: 'Cron 0 9 * * *',
-		details: 'Escanea ingredientes por vencer en las próximas 48h y dispara alertas inteligentes.'
+		id: 'pantry-service', label: 'Pantry / Stock Service', subtitle: 'Servicios compartidos',
+		layer: 'tools', x: 1150, y: 530, status: 'online', tech: 'pantry_service / stock_service',
+		details: 'Servicios compartidos de inventario: la API los llama directamente y las herramientas del agente delegan en ellos. Leen y actualizan PantryItem; stock_service descuenta ingredientes al confirmar una comida.'
 	},
 	{
-		id: 'cron-digest',
-		label: 'Weekly Meal Digest',
-		subtitle: 'Domingos 18:00',
-		layer: 'crons',
-		x: 610,
-		y: 590,
-		status: 'scheduled',
-		tech: 'Cron 0 18 * * 0',
-		details: 'Genera el resumen semanal de cocina, racha de gamificación y lista de compras sugerida.'
+		id: 'telegram-handler', label: 'Telegram Update', subtitle: 'handle_telegram_update',
+		layer: 'api', x: 610, y: 430, status: 'online', tech: 'Telegram handler',
+		details: 'Procesa updates de polling o webhook, persiste INBOUND, llama run_conversation y envía la respuesta; registra OUTBOUND_REPLY con estado de entrega.'
+	},
+	{
+		id: 'data-channel', label: 'ChannelCommunication', subtitle: 'Historial + entrega',
+		layer: 'data', x: 340, y: 430, status: 'online', tech: 'Persistencia',
+		details: 'Persiste INBOUND y OUTBOUND_REPLY, incluido el estado de entrega; aporta los últimos 10 mensajes al contexto conversacional.'
+	},
+	{
+		id: 'data-pantry', label: 'PantryItem', subtitle: 'Snapshot / stock persistido',
+		layer: 'data', x: 1150, y: 430, status: 'online', tech: 'Persistencia',
+		details: 'Inventario persistido leído al preparar el contexto y actualizado al agregar, consumir o confirmar una comida.'
+	},
+	{
+		id: 'data-meals', label: 'AgentRun / MealSuggestion', subtitle: 'Pendiente → confirmada',
+		layer: 'data', x: 880, y: 430, status: 'online', tech: 'Persistencia',
+		details: 'AgentRun persiste estado y trazas de ejecución; MealSuggestion guarda el plan validado como pendiente. El stock no cambia hasta la confirmación; entonces pasa a COOKED.'
+	},
+	{
+		id: 'data-preferences', label: 'Dietary Preferences', subtitle: 'Contexto del usuario',
+		layer: 'data', x: 610, y: 530, status: 'online', tech: 'Persistencia',
+		details: 'Preferencias dietéticas persistidas, cargadas como contexto para planificar sugerencias compatibles.'
+	},
+	{
+		id: 'api-workflows',
+		label: 'Workflows API',
+		subtitle: 'Historial de ejecución',
+		layer: 'api',
+		x: 340,
+		y: 300,
+		status: 'online',
+		tech: 'Django Ninja + JWT',
+		details: 'Lista ejecuciones del usuario y devuelve el grafo de detalle de un AgentRun.',
+		endpoints: ['GET /api/v1/workflows/', 'GET /api/v1/workflows/{run_id}/']
+	},
+	{
+		id: 'meal-worker',
+		label: 'Meal Worker',
+		subtitle: 'Ejecución encolada',
+		layer: 'tools',
+		x: 90,
+		y: 430,
+		status: 'active',
+		tech: 'Celery · plan_meal_task · Redis',
+		details: 'enqueue_manual_meal crea AgentRun y encola plan_meal_task en Celery; el worker llama execute_meal_plan_run.'
+	},
+	{
+		id: 'food-waste-worker',
+		label: 'Food Waste Worker',
+		subtitle: 'Ejecución Celery persistida',
+		layer: 'tools',
+		x: 90,
+		y: 550,
+		status: 'active',
+		tech: 'Celery · Redis',
+		details: 'run_food_waste_task recibe el ID del AgentRun creado por el trigger y llama execute_food_waste_run; despacho tras commit, reintentos acotados y recuperación de ejecuciones obsoletas.',
+		endpoints: ['run_food_waste_task(run_id)', 'execute_food_waste_run(run_id)']
+	},
+	{
+		id: 'food-waste-agent',
+		label: 'Food Waste Agent',
+		subtitle: 'Runtime autónomo · FOOD_WASTE',
+		layer: 'ai',
+		x: 880,
+		y: 550,
+		status: 'active',
+		tech: 'LLMPort · tool loop acotado',
+		details: 'Runtime autónomo independiente de Conversation Agent y Meal Plan Run. Observa despensa/caducidades, historial y preferencias; el LLM elige dinámicamente herramientas permitidas. Validación determinista, replanteamiento limitado y propuesta pendiente; nunca deduce stock.',
+		endpoints: ['enqueue_food_waste_run(user, source)', 'execute_food_waste_run(run_id)', 'FOOD_WASTE']
+	},
+	{
+		id: 'food-waste-tools',
+		label: 'FOOD_WASTE Tools',
+		subtitle: 'Selección dinámica permitida',
+		layer: 'tools',
+		x: 1150,
+		y: 550,
+		status: 'online',
+		tech: 'ALLOWED_TOOLS · límite por iteración',
+		details: 'El LLM selecciona entre observe_pantry, read_meal_history, read_preferences, propose_recipe, validate_recipe, save_suggestion y notify_user; runtime ejecuta y limita cada llamada.',
+		endpoints: ['ALLOWED_TOOLS', 'MAX_ITERATIONS']
+	},
+	{
+		id: 'food-waste-validator',
+		label: 'Deterministic Validator',
+		subtitle: 'Propuesta / replanificación',
+		layer: 'ai',
+		x: 880,
+		y: 690,
+		status: 'active',
+		tech: 'validate_meal_plan · diet check',
+		details: 'Valida determinísticamente cada receta y preferencias; si no pasa, devuelve errores al ciclo LLM para proponer de nuevo, con límite de iteraciones.',
+		endpoints: ['validate_meal_plan', '_deterministic_diet_check']
 	}
 ];
 
 export const INITIAL_EDGES: GraphEdge[] = [
 	// Canales -> API / Web
-	{ id: 'e1', from: 'ch-whatsapp', to: 'api-gateway', label: 'Webhook mensaje', protocol: 'Webhook' },
-	{ id: 'e2', from: 'ch-telegram', to: 'api-gateway', label: 'Bot update', protocol: 'Webhook' },
+	{ id: 'e2', from: 'ch-telegram', to: 'telegram-handler', label: 'getUpdates / webhook', protocol: 'Webhook' },
 	{ id: 'e3', from: 'web-app', to: 'web-client', label: 'Acciones UI', protocol: 'State' },
 	{ id: 'e4', from: 'web-client', to: 'api-gateway', label: 'Auth JWT', protocol: 'HTTPS' },
 	{ id: 'e5', from: 'web-client', to: 'api-pantry', label: '/pantry/*', protocol: 'HTTPS' },
 	{ id: 'e6', from: 'web-client', to: 'api-meals', label: '/meals/*', protocol: 'HTTPS' },
 
 	// API -> IA
-	{ id: 'e7', from: 'api-gateway', to: 'ai-agent', label: 'Intent usuario', protocol: 'LLM' },
-	{ id: 'e8', from: 'api-pantry', to: 'ai-nlp', label: 'Texto libre', protocol: 'LLM' },
-	{ id: 'e9', from: 'api-meals', to: 'ai-recommender', label: 'Pedir receta', protocol: 'LLM' },
+	{ id: 'e7', from: 'api-gateway', to: 'telegram-handler', label: 'Telegram webhook', protocol: 'Webhook' },
+	{ id: 'e8', from: 'api-pantry', to: 'pantry-service', label: 'Llamada directa a servicios', protocol: 'ToolCall' },
+	{ id: 'tool-service', from: 'tool-pantry', to: 'pantry-service', label: 'Delegar list / add / consume', protocol: 'ToolCall' },
+	{ id: 'e9', from: 'api-meals', to: 'meal-worker', label: 'enqueue_manual_meal (202)', protocol: 'State' },
+	{ id: 'worker-run', from: 'meal-worker', to: 'ai-recommender', label: 'execute_meal_plan_run', protocol: 'ToolCall' },
+	{ id: 'manual-run', from: 'api-meals', to: 'data-meals', label: 'Crear AgentRun', protocol: 'State' },
+	{ id: 'api-confirm', from: 'api-meals', to: 'tool-confirm', label: 'deduct_ingredients_for_recipe', protocol: 'ToolCall' },
+	{ id: 'web-workflows', from: 'web-client', to: 'api-workflows', label: '/workflows/*', protocol: 'HTTPS' },
+	{ id: 'workflow-data', from: 'api-workflows', to: 'data-meals', label: 'Consultar ejecución', protocol: 'State' },
+	{ id: 'link-notify', from: 'api-gateway', to: 'notifications', label: 'Test de vinculación Telegram', protocol: 'ToolCall' },
+	{ id: 'notify-send', from: 'notifications', to: 'ch-telegram', label: 'OUTBOUND_PROACTIVE', protocol: 'HTTPS' },
+	{ id: 'notify-log', from: 'notifications', to: 'data-channel', label: 'Persistir entrega', protocol: 'State' },
+	{ id: 'scheduled-stock', from: 'scheduled-tasks', to: 'data-pantry', label: 'Leer stock / auditoría', protocol: 'State' },
+	{ id: 'scheduled-meals', from: 'scheduled-tasks', to: 'data-meals', label: 'generate_meal_plan → MealSuggestion', protocol: 'LLM' },
+	{ id: 'scheduled-notify', from: 'scheduled-tasks', to: 'notifications', label: 'Auditoría → WEB_PANEL', protocol: 'ToolCall' },
+	{ id: 'pantry-change-trigger', from: 'data-pantry', to: 'food-waste-worker', label: 'Señal post_save/post_delete → encolar', protocol: 'State' },
+	{ id: 'food-waste-hourly', from: 'scheduled-tasks', to: 'food-waste-worker', label: 'Cada hora · run_food_waste_sweep', protocol: 'Cron' },
+	{ id: 'food-waste-dispatch', from: 'food-waste-worker', to: 'food-waste-agent', label: 'execute_food_waste_run(run_id)', protocol: 'ToolCall' },
+	{ id: 'food-waste-scheduled-run', from: 'scheduled-tasks', to: 'data-meals', label: 'Crear AgentRun · FOOD_WASTE', protocol: 'State' },
+	{ id: 'food-waste-pantry-run', from: 'data-pantry', to: 'data-meals', label: 'Señal de cambio → crear AgentRun', protocol: 'State' },
+	{ id: 'food-waste-run-persist', from: 'food-waste-worker', to: 'data-meals', label: 'Persistir estado, transiciones y resultados', protocol: 'State' },
+	{ id: 'food-waste-observe-pantry', from: 'data-pantry', to: 'food-waste-agent', label: 'Stock + fechas de caducidad', protocol: 'State' },
+	{ id: 'food-waste-observe-history', from: 'data-meals', to: 'food-waste-agent', label: 'Historial de comidas', protocol: 'State' },
+	{ id: 'food-waste-observe-preferences', from: 'data-preferences', to: 'food-waste-agent', label: 'Preferencias dietéticas', protocol: 'State' },
+	{ id: 'food-waste-tool-choice', from: 'food-waste-agent', to: 'food-waste-tools', label: 'LLM elige tools permitidas', protocol: 'ToolCall' },
+	{ id: 'food-waste-validate', from: 'food-waste-tools', to: 'food-waste-validator', label: 'propose_recipe → validate_recipe', protocol: 'ToolCall' },
+	{ id: 'food-waste-replan', from: 'food-waste-validator', to: 'food-waste-agent', label: 'Errores → replantear', protocol: 'State' },
+	{ id: 'food-waste-pending', from: 'food-waste-agent', to: 'data-meals', label: 'Guardar MealSuggestion pending', protocol: 'State' },
+	{ id: 'food-waste-notify', from: 'food-waste-agent', to: 'notifications', label: 'Sugerencia · Telegram si vinculado', protocol: 'ToolCall' },
+	{ id: 'food-waste-trace', from: 'data-meals', to: 'api-workflows', label: 'AgentRun y trazas consultables', protocol: 'State' },
+	{ id: 'food-waste-confirm-only', from: 'tool-confirm', to: 'pantry-service', label: 'Única deducción: confirmación explícita', protocol: 'ToolCall' },
 
 	// IA -> Tools
 	{ id: 'e10', from: 'ai-agent', to: 'tool-pantry', label: 'Consultar/Editar', protocol: 'ToolCall' },
-	{ id: 'e11', from: 'ai-agent', to: 'tool-recipes', label: 'Buscar receta', protocol: 'ToolCall' },
-	{ id: 'e12', from: 'ai-nlp', to: 'tool-pantry', label: 'Guardar items', protocol: 'ToolCall' },
-	{ id: 'e13', from: 'ai-recommender', to: 'tool-recipes', label: 'Filtrar match', protocol: 'ToolCall' },
-	{ id: 'e14', from: 'ai-recommender', to: 'tool-macros', label: 'Calcular macros', protocol: 'ToolCall' },
+	{ id: 'e11', from: 'ai-agent', to: 'tool-suggest', label: 'Selección determinista: sugerir', protocol: 'ToolCall' },
+	{ id: 'e12', from: 'ai-agent', to: 'ai-nlp', label: 'plan_agent_turn(contexto)', protocol: 'LLM' },
+	{ id: 'planner-result', from: 'ai-nlp', to: 'ai-agent', label: 'AgentTurnSchema', protocol: 'State' },
+	{ id: 'e13', from: 'tool-suggest', to: 'ai-recommender', label: 'execute_meal_plan_run', protocol: 'ToolCall' },
+	{ id: 'e14', from: 'ai-agent', to: 'tool-confirm', label: 'Selección determinista: confirmar', protocol: 'ToolCall' },
+	{ id: 'tg-in', from: 'telegram-handler', to: 'data-channel', label: 'Persistir INBOUND', protocol: 'State' },
+	{ id: 'tg-run', from: 'telegram-handler', to: 'ai-agent', label: 'run_conversation', protocol: 'ToolCall' },
+	{ id: 'tg-history', from: 'data-channel', to: 'ai-agent', label: 'Últimos 10 mensajes', protocol: 'State' },
+	{ id: 'tg-snapshot', from: 'data-pantry', to: 'ai-agent', label: 'Snapshot actual', protocol: 'State' },
+	{ id: 'tg-preferences', from: 'data-preferences', to: 'ai-agent', label: 'Preferencias dietéticas', protocol: 'State' },
+	{ id: 'pantry-save', from: 'pantry-service', to: 'data-pantry', label: 'Leer / actualizar stock', protocol: 'State' },
+	{ id: 'run-create', from: 'tool-suggest', to: 'data-meals', label: 'Crear AgentRun', protocol: 'State' },
+	{ id: 'meal-save', from: 'ai-recommender', to: 'data-meals', label: 'Validar / persistir MealSuggestion', protocol: 'State' },
+	{ id: 'meal-replan', from: 'ai-recommender', to: 'ai-nlp', label: 'Validación fallida → replantear', protocol: 'LLM' },
+	{ id: 'cooked-stock', from: 'tool-confirm', to: 'pantry-service', label: 'Descontar ingredientes', protocol: 'ToolCall' },
+	{ id: 'cooked-save', from: 'tool-confirm', to: 'data-meals', label: 'Estado COOKED', protocol: 'State' },
+	{ id: 'tg-result', from: 'ai-agent', to: 'telegram-handler', label: 'Respuesta del turno', protocol: 'State' },
+	{ id: 'tg-send', from: 'telegram-handler', to: 'ch-telegram', label: 'sendMessage', protocol: 'HTTPS' },
+	{ id: 'tg-out', from: 'telegram-handler', to: 'data-channel', label: 'OUTBOUND_REPLY + delivery status', protocol: 'State' },
 
-	// Crons -> API / IA / Canales
-	{ id: 'e15', from: 'cron-expiry', to: 'api-pantry', label: 'Check stock', protocol: 'Cron' },
-	{ id: 'e16', from: 'cron-expiry', to: 'ch-push', label: 'Alerta vencimiento', protocol: 'Cron' },
-	{ id: 'e17', from: 'cron-digest', to: 'ai-recommender', label: 'Plan semanal', protocol: 'Cron' },
-	{ id: 'e18', from: 'ch-push', to: 'ch-whatsapp', label: 'Template msg', protocol: 'Webhook' }
 ];
 
 export const FLOW_SIMULATIONS: FlowSimulation[] = [
 	{
-		id: 'sim-whatsapp-pantry',
-		name: 'Despensa por WhatsApp',
-		description: 'El usuario envía "Compré 1kg de pollo y espinacas" por WhatsApp; la IA lo estructura y actualiza la despensa.',
-		nodeIds: ['ch-whatsapp', 'api-gateway', 'ai-agent', 'ai-nlp', 'tool-pantry', 'api-pantry', 'web-client', 'web-app'],
-		edgeIds: ['e1', 'e7', 'e12', 'e5', 'e3']
+		id: 'sim-telegram-agent',
+		name: 'Telegram: conversación completa',
+		description: 'Update → INBOUND → historial, despensa y preferencias → plan estructurado → herramientas, validación y replanteamiento. La sugerencia queda pendiente sin descontar stock; solo confirmarla lo descuenta. AgentRun y entrega quedan trazados.',
+		nodeIds: ['ch-telegram', 'telegram-handler', 'data-channel', 'ai-agent', 'ai-nlp', 'data-pantry', 'data-preferences', 'tool-pantry', 'pantry-service', 'tool-suggest', 'data-meals', 'ai-recommender', 'tool-confirm'],
+		edgeIds: ['e2', 'tg-in', 'tg-run', 'tg-history', 'tg-snapshot', 'tg-preferences', 'e12', 'planner-result', 'e10', 'tool-service', 'pantry-save', 'e11', 'run-create', 'e13', 'meal-save', 'meal-replan', 'e14', 'cooked-stock', 'cooked-save', 'tg-result', 'tg-send', 'tg-out']
+	},
+	{
+		id: 'sim-web-pantry',
+		name: 'Despensa en Web',
+		description: 'La web consulta o agrega despensa mediante API autenticada y servicios de inventario.',
+		nodeIds: ['web-app', 'web-client', 'api-pantry', 'pantry-service', 'data-pantry'],
+		edgeIds: ['e3', 'e5', 'e8', 'pantry-save']
 	},
 	{
 		id: 'sim-meal-ai',
 		name: 'Recomendación IA en Web',
-		description: 'Desde /meals se solicita una sugerencia; la IA cruza despensa, recetas y macros en tiempo real.',
-		nodeIds: ['web-app', 'web-client', 'api-meals', 'ai-recommender', 'tool-recipes', 'tool-macros'],
-		edgeIds: ['e3', 'e6', 'e9', 'e13', 'e14']
+		description: 'Desde /meals se solicita un plan de comida; la ejecución valida y persiste la sugerencia.',
+		nodeIds: ['web-app', 'web-client', 'api-meals', 'meal-worker', 'ai-recommender', 'data-meals', 'tool-confirm', 'pantry-service', 'data-pantry'],
+		edgeIds: ['e3', 'e6', 'e9', 'manual-run', 'worker-run', 'meal-save', 'api-confirm', 'cooked-stock', 'pantry-save', 'cooked-save']
 	},
 	{
-		id: 'sim-cron-expiry',
-		name: 'Cron de Caducidad',
-		description: 'El cron diario detecta ingredientes por vencer y dispara alertas hacia Push y WhatsApp.',
-		nodeIds: ['cron-expiry', 'api-pantry', 'ch-push', 'ch-whatsapp'],
-		edgeIds: ['e15', 'e16', 'e18']
+		id: 'sim-telegram-link',
+		name: 'Vinculación Telegram',
+		description: 'La web vincula el chat y solicita un mensaje de prueba; notify_user envía y persiste el resultado.',
+		nodeIds: ['web-app', 'web-client', 'api-gateway', 'notifications', 'ch-telegram', 'data-channel'],
+		edgeIds: ['e3', 'e4', 'link-notify', 'notify-send', 'notify-log']
+	},
+	{
+		id: 'sim-food-waste-agent',
+		name: 'Agente autónomo antidesperdicio',
+		description: 'Beat horario o cambio de despensa → AgentRun FOOD_WASTE persistido → worker Celery → observación de caducidades/stock, historial y preferencias. El LLM elige tools; la propuesta pasa validación determinista con replanteamiento acotado y queda pendiente. Notifica por Telegram si está vinculado; solo la confirmación explícita deduce stock. Trazas visibles en Workflows API.',
+		nodeIds: ['scheduled-tasks', 'api-pantry', 'food-waste-worker', 'food-waste-agent', 'data-pantry', 'data-meals', 'data-preferences', 'food-waste-tools', 'food-waste-validator', 'notifications', 'ch-telegram', 'tool-confirm', 'pantry-service', 'api-workflows'],
+		edgeIds: ['food-waste-hourly', 'pantry-change-trigger', 'food-waste-scheduled-run', 'food-waste-pantry-run', 'food-waste-dispatch', 'food-waste-run-persist', 'food-waste-observe-pantry', 'food-waste-observe-history', 'food-waste-observe-preferences', 'food-waste-tool-choice', 'food-waste-validate', 'food-waste-replan', 'food-waste-pending', 'food-waste-notify', 'notify-send', 'food-waste-trace', 'food-waste-confirm-only', 'cooked-save', 'workflow-data']
 	}
 ];

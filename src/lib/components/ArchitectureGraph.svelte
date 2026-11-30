@@ -22,7 +22,7 @@
 		api: true,
 		ai: true,
 		tools: true,
-		crons: true
+		data: true
 	});
 
 	let searchQuery = $state('');
@@ -130,28 +130,36 @@
 		zoom = Math.min(1.8, Math.max(0.42, Number((zoom + delta).toFixed(2))));
 	}
 
+	function canvasPoint(e: PointerEvent) {
+		const matrix = svgEl?.getScreenCTM();
+		return matrix
+			? new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse())
+			: { x: e.clientX, y: e.clientY };
+	}
+
 	function handleCanvasPointerDown(e: PointerEvent) {
 		if ((e.target as HTMLElement).closest('[data-node-id]')) return;
 		isPanning = true;
-		panStart = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+		const point = canvasPoint(e);
+		panStart = { x: point.x - pan.x, y: point.y - pan.y };
 	}
 
 	function handleNodePointerDown(e: PointerEvent, node: GraphNode) {
 		e.stopPropagation();
 		selectedNodeId = node.id;
 		if (!svgEl) return;
-		const rect = svgEl.getBoundingClientRect();
-		const worldX = (e.clientX - rect.left - pan.x) / zoom;
-		const worldY = (e.clientY - rect.top - pan.y) / zoom;
+		const point = canvasPoint(e);
+		const worldX = (point.x - pan.x) / zoom;
+		const worldY = (point.y - pan.y) / zoom;
 		draggingNodeId = node.id;
 		dragOffset = { x: worldX - node.x, y: worldY - node.y };
 	}
 
 	function handlePointerMove(e: PointerEvent) {
 		if (draggingNodeId && svgEl) {
-			const rect = svgEl.getBoundingClientRect();
-			const worldX = (e.clientX - rect.left - pan.x) / zoom;
-			const worldY = (e.clientY - rect.top - pan.y) / zoom;
+			const point = canvasPoint(e);
+			const worldX = (point.x - pan.x) / zoom;
+			const worldY = (point.y - pan.y) / zoom;
 			const target = nodes.find((n) => n.id === draggingNodeId);
 			if (target) {
 				target.x = Math.round(worldX - dragOffset.x);
@@ -160,7 +168,8 @@
 			return;
 		}
 		if (isPanning) {
-			pan = { x: e.clientX - panStart.x, y: e.clientY - panStart.y };
+			const point = canvasPoint(e);
+			pan = { x: point.x - panStart.x, y: point.y - panStart.y };
 		}
 	}
 
@@ -244,7 +253,7 @@
 			onpointerup={handlePointerUp}
 			onpointerleave={handlePointerUp}
 		>
-			<svg bind:this={svgEl} class="graph-svg">
+			<svg bind:this={svgEl} class="graph-svg" viewBox="0 0 1400 820">
 				<defs>
 					<filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
 						<feGaussianBlur stdDeviation="4" result="blur" />
