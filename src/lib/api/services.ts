@@ -1,4 +1,4 @@
-import { apiRequest } from './client';
+import { API_BASE_URL, apiRequest } from './client';
 import type {
 	GetMealHistoryParams,
 	GetPantryParams,
@@ -84,6 +84,51 @@ export function createManualMeal(
 const manualMealPollInterval = 1500;
 const manualMealTimeout = 90_000;
 
+async function streamManualMeal(
+	path: string,
+	token: string,
+	signal: AbortSignal
+): Promise<ManualMealStatusOut> {
+	const response = await fetch(`${API_BASE_URL}${path}events/`, {
+		headers: new Headers({ Authorization: `Bearer ${token}`, Accept: 'text/event-stream' }),
+		signal,
+		cache: 'no-store'
+	});
+	if (!response.ok || !response.headers.get('content-type')?.includes('text/event-stream') || !response.body) {
+		await response.body?.cancel();
+		throw new Error('SSE unavailable');
+	}
+	const reader = response.body.getReader();
+	const decoder = new TextDecoder();
+	let buffer = '';
+	const onAbort = () => { void reader.cancel().catch(() => {}); };
+	signal.addEventListener('abort', onAbort, { once: true });
+	try {
+		while (true) {
+			signal.throwIfAborted();
+			const { value, done } = await reader.read();
+			signal.throwIfAborted();
+			buffer += decoder.decode(value, { stream: !done });
+			let boundary;
+			while ((boundary = /\r\n\r\n|\n\n|\r\r/.exec(buffer))) {
+				const frame = buffer.slice(0, boundary.index);
+				buffer = buffer.slice(boundary.index + boundary[0].length);
+				const data = frame.split(/\r\n|\n|\r/)
+					.filter((line) => line.startsWith('data:'))
+					.map((line) => line.slice(5).replace(/^ /, '')).join('\n');
+				if (!data) continue;
+				const result = JSON.parse(data) as ManualMealStatusOut;
+				if (result.status !== 'pending') return result;
+			}
+			if (done) throw new Error('SSE ended before completion');
+		}
+	} finally {
+		signal.removeEventListener('abort', onAbort);
+		await reader.cancel().catch(() => {});
+		reader.releaseLock();
+	}
+}
+
 function waitForNextMealCheck(signal: AbortSignal): Promise<void> {
 	return new Promise((resolve, reject) => {
 		signal.throwIfAborted();
@@ -111,13 +156,21 @@ export async function generateManualMeal(
 		const { run_id } = await createManualMeal(payload, token, requestSignal);
 		requestSignal.throwIfAborted();
 		const path = `/api/v1/meals/manual/${encodeURIComponent(run_id)}/`;
+		let streamed: ManualMealStatusOut | undefined;
+		try {
+			streamed = await streamManualMeal(path, token, requestSignal);
+		} catch {
+			// A disconnected/unsupported stream must not enqueue another job.
+			requestSignal.throwIfAborted();
+		}
 
 		while (true) {
-			const result = await apiRequest<ManualMealStatusOut>(path, {
+			const result = streamed ?? await apiRequest<ManualMealStatusOut>(path, {
 				token,
 				signal: requestSignal,
 				cache: 'no-store'
 			});
+			streamed = undefined;
 			requestSignal.throwIfAborted();
 			switch (result.status) {
 				case 'ready':

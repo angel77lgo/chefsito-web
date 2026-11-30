@@ -107,7 +107,7 @@ export const INITIAL_NODES: GraphNode[] = [
 		status: 'online',
 		tech: 'Telegram Bot API',
 		details: 'Canal de texto: polling getUpdates mediante run_telegram_bot o entrada alternativa webhook; no implica que ambas estén activas simultáneamente. Responde con sendMessage.',
-		endpoints: ['getUpdates', 'sendMessage', 'POST /api/v1/users/telegram/webhook/']
+		endpoints: ['getUpdates', 'sendMessage', 'POST /api/v1/telegram/webhook/', 'POST /api/v1/users/telegram/webhook/']
 	},
 	{
 		id: 'notifications',
@@ -157,8 +157,8 @@ export const INITIAL_NODES: GraphNode[] = [
 		y: 40,
 		status: 'online',
 		tech: 'Django + NinjaAPI + JWT',
-		details: 'Routers users, pantry, meals, workflows e images. Registro/login, vinculación Telegram y webhook; JWT en endpoints protegidos.',
-		endpoints: ['POST /api/v1/users/login/', 'POST /api/v1/users/register/', 'POST /api/v1/users/telegram/link/', 'POST /api/v1/users/telegram/webhook/', 'POST /api/v1/images/upload/']
+		details: 'Routers users, pantry, meals, workflows, images y telegram. Registro/login, vinculación Telegram y webhooks; JWT en endpoints protegidos.',
+		endpoints: ['POST /api/v1/users/login/', 'POST /api/v1/users/register/', 'POST /api/v1/users/telegram/link/', 'POST /api/v1/telegram/webhook/', 'POST /api/v1/users/telegram/webhook/', 'POST /api/v1/images/upload/']
 	},
 	{
 		id: 'api-pantry',
@@ -181,8 +181,8 @@ export const INITIAL_NODES: GraphNode[] = [
 		y: 300,
 		status: 'online',
 		tech: 'REST + AgentRun',
-		details: 'POST manual encola un AgentRun y devuelve 202; lista historial y confirma comidas mediante deduct_ingredients_for_recipe.',
-		endpoints: ['GET /api/v1/meals/', 'POST /api/v1/meals/manual/', 'POST /api/v1/meals/{id}/confirm-cooked/']
+		details: 'POST manual encola un AgentRun y devuelve 202; la web consulta el estado por polling hasta obtener la receta lista o el estado final. Lista historial y confirma comidas mediante deduct_ingredients_for_recipe.',
+		endpoints: ['GET /api/v1/meals/', 'POST /api/v1/meals/manual/', 'GET /api/v1/meals/manual/{run_id}/', 'POST /api/v1/meals/{id}/confirm-cooked/']
 	},
 
 	// IA (Columna 4)
@@ -341,11 +341,23 @@ export const INITIAL_NODES: GraphNode[] = [
 		subtitle: 'Selección dinámica permitida',
 		layer: 'tools',
 		x: 1150,
-		y: 550,
+		y: 660,
 		status: 'online',
 		tech: 'ALLOWED_TOOLS · límite por iteración',
 		details: 'El LLM selecciona entre observe_pantry, read_meal_history, read_preferences, propose_recipe, validate_recipe, save_suggestion y notify_user; runtime ejecuta y limita cada llamada.',
 		endpoints: ['ALLOWED_TOOLS', 'MAX_ITERATIONS']
+	},
+	{
+		id: 'data-images',
+		label: 'UserImage / MinIO',
+		subtitle: 'Almacenamiento de imágenes',
+		layer: 'data',
+		x: 340,
+		y: 550,
+		status: 'online',
+		tech: 'PostgreSQL + MinIO',
+		details: 'Persiste metadatos de imágenes subidas en UserImage y almacena los archivos en MinIO.',
+		endpoints: ['POST /api/v1/images/upload/']
 	},
 	{
 		id: 'food-waste-validator',
@@ -423,6 +435,7 @@ export const INITIAL_EDGES: GraphEdge[] = [
 	{ id: 'tg-result', from: 'ai-agent', to: 'telegram-handler', label: 'Respuesta del turno', protocol: 'State' },
 	{ id: 'tg-send', from: 'telegram-handler', to: 'ch-telegram', label: 'sendMessage', protocol: 'HTTPS' },
 	{ id: 'tg-out', from: 'telegram-handler', to: 'data-channel', label: 'OUTBOUND_REPLY + delivery status', protocol: 'State' },
+	{ id: 'upload-image', from: 'api-gateway', to: 'data-images', label: 'POST /api/v1/images/upload/', protocol: 'State' },
 
 ];
 
@@ -444,7 +457,7 @@ export const FLOW_SIMULATIONS: FlowSimulation[] = [
 	{
 		id: 'sim-meal-ai',
 		name: 'Recomendación IA en Web',
-		description: 'Desde /meals se solicita un plan de comida; la ejecución valida y persiste la sugerencia.',
+		description: 'Desde /meals se solicita un plan de comida (202); la web hace polling de estado hasta que la ejecución valida y persiste la sugerencia.',
 		nodeIds: ['web-app', 'web-client', 'api-meals', 'meal-worker', 'ai-recommender', 'data-meals', 'tool-confirm', 'pantry-service', 'data-pantry'],
 		edgeIds: ['e3', 'e6', 'e9', 'manual-run', 'worker-run', 'meal-save', 'api-confirm', 'cooked-stock', 'pantry-save', 'cooked-save']
 	},
