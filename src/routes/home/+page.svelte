@@ -68,6 +68,11 @@
 	let selectedIngredients = $state<string[]>([]);
 	let isLoadingMealPantry = $state(false);
 	let isGeneratingMeal = $state(false);
+	const mealProgressStages = [
+		{ title: 'Revisando tu despensa', detail: 'Buscamos ingredientes y cantidades disponibles.', icon: 'inventory_2' },
+		{ title: 'Pensando una combinación', detail: 'Estamos creando una receta para el tipo de platillo elegido.', icon: 'lightbulb' },
+		{ title: 'Comprobando la receta', detail: 'Verificamos que los ingredientes y pasos tengan sentido.', icon: 'fact_check' }
+	];
 	let mealModalError = $state('');
 	let mealGenerationFailed = $state(false);
 	let generatedMeal = $state<MealSuggestionOut | null>(null);
@@ -251,6 +256,11 @@
 
 	function openMealModal(event: MouseEvent) {
 		if (isMealModalOpen) return;
+		if (isGeneratingMeal) {
+			isMealModalOpen = true;
+			void tick().then(() => mealCloseButton?.focus());
+			return;
+		}
 		const token = authStore.accessToken;
 		if (!token) {
 			void goto('/');
@@ -277,6 +287,11 @@
 
 	function closeMealModal() {
 		const trigger = mealModalTrigger;
+		if (isGeneratingMeal) {
+			isMealModalOpen = false;
+			void tick().then(() => trigger?.focus());
+			return;
+		}
 		resetMealModal();
 		void tick().then(() => {
 			if (!isMealModalOpen) trigger?.focus();
@@ -487,6 +502,25 @@
 <svelte:head>
 	<title>Inicio | Chefsito</title>
 </svelte:head>
+
+{#if isGeneratingMeal && !isMealModalOpen}
+	<button
+		type="button"
+		class="meal-background-indicator"
+		onclick={() => {
+			isMealModalOpen = true;
+			void tick().then(() => mealCloseButton?.focus());
+		}}
+		aria-label="Abrir el progreso de tu receta"
+	>
+		<span class="material-symbols-outlined meal-background-icon" aria-hidden="true">soup_kitchen</span>
+		<span class="meal-background-copy">
+			<strong>Tu receta se está preparando</strong>
+			<span>Toca para ver el progreso</span>
+		</span>
+		<span class="meal-background-track" aria-hidden="true"><span></span></span>
+	</button>
+{/if}
 
 <div class="home-shell" inert={isMealModalOpen}>
 	<header class="topbar">
@@ -921,20 +955,32 @@
 				</button>
 			</div>
 
-			<div
-				class="meal-status"
-				class:meal-wait={isGeneratingMeal}
-				role="status"
-				aria-live="polite"
-				aria-atomic="true"
-			>
+			<div class="meal-status" class:meal-wait={isGeneratingMeal}>
 				{#if isGeneratingMeal}
-					<span class="meal-wait-icon" aria-hidden="true">
-						<span class="material-symbols-outlined">hourglass_top</span>
-					</span>
-					<div>
-						<p class="meal-wait-title">Preparando tu receta…</p>
-						<p class="meal-wait-description">Puede tardar un poco. La receta aparecerá aquí cuando esté lista.</p>
+					<div class="meal-progress" aria-busy="true">
+						<div class="meal-progress-heading">
+							<span class="meal-wait-icon" aria-hidden="true">
+								<span class="material-symbols-outlined">soup_kitchen</span>
+							</span>
+							<div>
+								<p class="meal-wait-title">Tu receta está tomando forma</p>
+								<p class="meal-wait-description" role="status" aria-live="polite">Estamos esperando la receta. Estos son los pasos habituales; no indican el avance en tiempo real.</p>
+							</div>
+						</div>
+						<div class="meal-progress-track" role="progressbar" aria-label="Esperando la receta" aria-valuetext="Progreso indeterminado"><span></span></div>
+						<ol class="meal-progress-list" aria-label="Pasos habituales para crear tu receta">
+							{#each mealProgressStages as stage}
+								<li>
+									<span class="meal-progress-dot" aria-hidden="true">
+										<span class="material-symbols-outlined">{stage.icon}</span>
+									</span>
+									<span class="meal-progress-copy">
+										<strong>{stage.title}</strong>
+										<span>{stage.detail}</span>
+									</span>
+								</li>
+							{/each}
+						</ol>
 					</div>
 				{/if}
 			</div>
