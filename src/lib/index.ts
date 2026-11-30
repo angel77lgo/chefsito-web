@@ -10,16 +10,21 @@ export { ApiRequestError } from './api/client';
 export {
 	addPantryText,
 	confirmDishCooked,
+	getWorkflowRuns,
+	getWorkflowRunDetail,
 	createManualMeal,
+	generateManualMeal,
 	getMealHistory,
 	getPantry,
 	loginUser,
-	registerUser
+	registerUser,
+	testTelegramLink
 } from './api/services';
 export type {
 	GetMealHistoryParams,
 	GetPantryParams,
 	ManualMealIn,
+	ManualMealQueuedOut,
 	MealIngredientOut,
 	MealSuggestionOut,
 	PantryCategoryGroupOut,
@@ -27,6 +32,8 @@ export type {
 	PantryTextIn,
 	StructuredPantryItemOut,
 	StructuredPantryOut,
+	TelegramTestIn,
+	TelegramTestOut,
 	TokenOut,
 	UserLoginIn,
 	UserOut,

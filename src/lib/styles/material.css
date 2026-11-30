@@ -315,3 +315,149 @@
 	font-weight: 700;
 	color: var(--color-text-primary);
 }
+
+/* =========================================================
+ * Gamified Command Center Utilities (Game Feel / Juice)
+ * ========================================================= */
+
+.tactile-btn {
+	position: relative;
+	overflow: hidden;
+	transition:
+		transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
+		box-shadow 180ms ease,
+		filter 180ms ease,
+		background-color 180ms ease,
+		border-color 180ms ease;
+	will-change: transform;
+}
+
+.tactile-btn::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		120deg,
+		transparent 0%,
+		color-mix(in srgb, var(--palette-cream) 22%, transparent) 50%,
+		transparent 100%
+	);
+	transform: translateX(-120%);
+	transition: transform 420ms ease;
+	pointer-events: none;
+}
+
+.tactile-btn:hover:not(:disabled)::after {
+	transform: translateX(120%);
+}
+
+.tactile-btn:hover:not(:disabled) {
+	transform: translateY(-2px);
+}
+
+.tactile-btn:active:not(:disabled) {
+	transform: scale(0.95);
+	transition-duration: 90ms;
+}
+
+/* Topbar Anti-Waste HUD */
+.hud-strip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.55rem;
+	flex-wrap: wrap;
+}
+
+.hud-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.35rem 0.7rem;
+	border-radius: 9999px;
+	background-color: var(--color-surface);
+	border: 1px solid var(--color-border);
+	color: var(--color-text-primary);
+	font-size: 0.78rem;
+	font-weight: 600;
+	box-shadow: 0 2px 6px color-mix(in srgb, var(--palette-navy) 6%, transparent);
+}
+
+.hud-pill .material-symbols-outlined {
+	font-size: 16px;
+}
+
+.hud-pill--coral .material-symbols-outlined {
+	color: var(--palette-coral);
+}
+
+.hud-pill--orange .material-symbols-outlined {
+	color: var(--palette-orange);
+}
+
+.hud-pill--navy .material-symbols-outlined {
+	color: var(--palette-navy);
+}
+
+.hud-value {
+	font-variant-numeric: tabular-nums;
+	font-weight: 800;
+}
+
+/* Urgency Pulse for < 72h expiring items */
+@keyframes urgencyPulse {
+	0%,
+	100% {
+		box-shadow: 0 0 0 0 color-mix(in srgb, var(--palette-coral) 38%, transparent);
+	}
+	50% {
+		box-shadow: 0 0 0 5px color-mix(in srgb, var(--palette-coral) 0%, transparent);
+	}
+}
+
+.urgency-pulse {
+	animation: urgencyPulse 1.8s ease-in-out infinite;
+}
+
+/* Celebration Flash on Cook Confirm */
+@keyframes celebrationFlash {
+	0% {
+		box-shadow: 0 0 0 0 color-mix(in srgb, var(--palette-orange) 55%, transparent);
+		transform: scale(1);
+	}
+	40% {
+		box-shadow: 0 0 0 10px color-mix(in srgb, var(--palette-orange) 0%, transparent);
+		transform: scale(1.02);
+	}
+	100% {
+		box-shadow: 0 0 0 0 transparent;
+		transform: scale(1);
+	}
+}
+
+.celebration-flash {
+	animation: celebrationFlash 650ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Achievement Toast */
+.achievement-toast {
+	position: fixed;
+	bottom: 1.5rem;
+	right: 1.5rem;
+	z-index: 60;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.65rem;
+	padding: 0.75rem 1.15rem;
+	border-radius: 16px;
+	background-color: var(--palette-navy);
+	color: var(--palette-cream);
+	border: 2px solid var(--palette-orange);
+	box-shadow: 0 14px 32px color-mix(in srgb, var(--palette-navy) 32%, transparent);
+	font-size: 0.9rem;
+	font-weight: 700;
+}
+
+.achievement-toast .material-symbols-outlined {
+	color: var(--palette-orange);
+	font-size: 22px;
+}
